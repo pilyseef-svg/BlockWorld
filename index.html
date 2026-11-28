@@ -72,10 +72,10 @@ function ensureChunks(px,pz){
         let ore='stone',roll=worldHash(x+depth*31,z-depth*17);
         if(depth===2&&roll>.91)ore='coal';
         else if(depth===2&&roll>.86)ore='copper';
-        else if(depth===3&&roll>.94)ore='iron';
         else if(depth===3&&roll>.986)ore='lapis';
-        else if(depth===4&&roll>.975)ore='gold';
+        else if(depth===3&&roll>.94)ore='iron';
         else if(depth===4&&roll>.991)ore='diamond';
+        else if(depth===4&&roll>.975)ore='gold';
         else if(depth===4&&roll>.962)ore='redstone';
         else if(depth===5&&roll>.991)ore='emerald';
         else if(depth===5&&roll>.982)ore='amethyst';
