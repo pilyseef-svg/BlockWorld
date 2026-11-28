@@ -1,25 +1,15 @@
-# BlockWorld
+# BlockWorld — Godot 4 rebuild
 
-A mobile-first 3D voxel sandbox prototype built with Three.js.
+This branch is the beginning of the new Godot 4 version. The earlier Three.js web prototype remains on the `main` branch.
 
-## Current prototype
-- First-person 3D block world with grass, dirt, terrain and trees.
-- Touch joystick for movement and drag-to-look camera controls.
-- Mine and place blocks.
-- Survival and Creative modes.
-- Basic inventory and a simple wood-to-planks crafting recipe.
-- Responsive layout for Android-sized screens.
+## Added in this first foundation
+- Godot 4 project configured for the Mobile renderer.
+- A small generated voxel test island using grass, dirt, and stone blocks.
+- A first-person player controller with collision, gravity, jumping, and mouse/touch-drag camera look.
+- Basic sky, directional lighting, and a centered crosshair.
 
-## Run it
-Open `index.html` through a local web server or publish with GitHub Pages. Three.js is loaded from jsDelivr, so an internet connection is required on first launch.
+## Not implemented yet
+This is **not a finished game or an Android APK**. Block breaking, dropped resources and pickup, mobile movement buttons, swimming and oxygen, caves, large biomes, crafting, professions, weapons, and Android export still need to be built and tested.
 
-## Publish with GitHub Pages
-Open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.
-
-## Next steps
-1. Improve collision detection and world movement.
-2. Add persistent worlds and a full inventory/crafting interface.
-3. Add more blocks, tools, recipes and survival mechanics.
-4. Package the tested game as an Android APK.
-
-> This is the first playable web prototype, not yet a finished APK.
+## Current controls
+Desktop prototype: WASD or arrow keys to move, Space to jump, mouse to look around.
