@@ -73,13 +73,13 @@ for(let i=0;i<11;i++){const group=new THREE.Group();const cx=(i-5)*8,cz=-19-(i%3
 
 const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
 let yaw=0,pitch=0,mode='survival',selected='dirt',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0},health=20;
-const ray=new THREE.Raycaster();ray.far=6;function target(){ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(blockMeshes,false)[0]||null}
+const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.set(camera.position,camera.getWorldDirection(new THREE.Vector3()).normalize());ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1400)}
 function refresh(){document.querySelector('#wood').textContent=inventory.wood;document.querySelector('#stone').textContent=inventory.stone;document.querySelector('#health').textContent=health;document.querySelector('#mode').textContent=mode.toUpperCase();const bar=document.querySelector('#bar');bar.innerHTML='';['dirt','grass','stone','wood','plank'].forEach(t=>{const e=document.createElement('div');e.className='slot'+(selected===t?' selected':'');e.textContent=t+' '+(mode==='creative'?'∞':inventory[t]||0);e.onclick=()=>{selected=t;refresh()};bar.append(e)})}
 refresh();
 document.querySelector('#modeBtn').onclick=()=>{mode=mode==='survival'?'creative':'survival';document.querySelector('#modeBtn').textContent=mode==='survival'?'Creative mode':'Survival mode';refresh();toast(mode==='creative'?'Unlimited blocks enabled':'Survival mode enabled')};
 function mineTarget(){const hit=target();if(!hit){toast('وجّه علامة + إلى بلوكة قريبة');return}const m=hit.object,t=m.userData.type;if(mode==='survival'){if(t==='wood'||t==='leaves')inventory.wood++;else if(t==='stone')inventory.stone++;else inventory.dirt++}removeBlock(m);refresh();toast('تم تكسير البلوكة وجمع المورد')}
-document.querySelector('#mine').addEventListener('pointerdown',e=>{e.preventDefault();mineTarget()});
+document.querySelector('#mine').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();mineTarget()});
 document.querySelector('#place').onclick=()=>{const hit=target();if(!hit){toast('Aim at a block to place');return}if(mode==='survival'&&!(inventory[selected]>0)){toast('Not enough '+selected);return}const n=hit.face.normal,p=hit.object.position;const x=Math.round(p.x+n.x),y=Math.round(p.y+n.y),z=Math.round(p.z+n.z);if(y<0||y>12)return;addBlock(x,y,z,selected);if(mode==='survival')inventory[selected]--;refresh()};
 document.querySelector('#craftBtn').onclick=()=>{if(mode==='creative'){toast('Creative mode: blocks are unlimited');return}if(inventory.wood<2){toast('Need 2 wood to craft 4 planks');return}inventory.wood-=2;inventory.plank+=4;selected='plank';refresh();toast('Crafted 4 wooden planks')};
 document.querySelector('#jump').onclick=()=>{if(player.onGround){player.vy=6;player.onGround=false}};
