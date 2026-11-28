@@ -13,6 +13,8 @@ var touch_backward := false
 var touch_left := false
 var touch_right := false
 var touch_jump_requested := false
+var touch_move_vector := Vector2.ZERO
+var look_touch_index := -1
 
 # Core survival values. These will later connect to food, water, sleep,
 # climate zones, swimming and the illness system.
@@ -77,11 +79,20 @@ func set_touch_direction(direction: String, pressed: bool) -> void:
 func request_touch_jump() -> void:
 	touch_jump_requested = true
 
+func set_touch_move_vector(value: Vector2) -> void:
+	touch_move_vector = value.limit_length(1.0)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_look(event.relative)
+	elif event is InputEventScreenTouch:
+		var look_boundary := get_viewport().get_visible_rect().size.x * 0.38
+		if event.pressed and event.position.x > look_boundary:
+			look_touch_index = event.index
+		elif not event.pressed and event.index == look_touch_index:
+			look_touch_index = -1
 	elif event is InputEventScreenDrag:
-		if event.position.x > get_viewport().get_visible_rect().size.x * 0.35:
+		if event.index == look_touch_index:
 			_rotate_look(event.relative * 1.8)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -98,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 	touch_jump_requested = false
 
-	var input_dir := Vector2.ZERO
+	var input_dir := touch_move_vector
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or touch_forward:
 		input_dir.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or touch_backward:
@@ -108,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or touch_right:
 		input_dir.x += 1.0
 
-	input_dir = input_dir.normalized()
+	input_dir = input_dir.limit_length(1.0)
 	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	if direction.length() > 0.0:
 		velocity.x = direction.x * WALK_SPEED
