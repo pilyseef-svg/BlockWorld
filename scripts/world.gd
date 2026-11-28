@@ -9,6 +9,7 @@ var block_materials: Array[StandardMaterial3D] = []
 var resource_counts := {"Dirt": 0, "Stone": 0}
 var resource_label: Label
 var status_label: Label
+var survival_label: Label
 
 func _ready() -> void:
 	_create_materials()
@@ -228,6 +229,15 @@ func _set_status(message: String) -> void:
 	if status_label:
 		status_label.text = message
 
+func _process(_delta: float) -> void:
+	if survival_label and player:
+		survival_label.text = "HP %d   HUNGER %d   THIRST %d   FATIGUE %d" % [
+			roundi(player.health),
+			roundi(player.hunger),
+			roundi(player.thirst),
+			roundi(player.fatigue)
+		]
+
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -253,6 +263,13 @@ func _create_hud() -> void:
 	resource_label.add_theme_font_size_override("font_size", 16)
 	resource_label.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(resource_label)
+
+	survival_label = Label.new()
+	survival_label.text = "HP 100   HUNGER 100   THIRST 100   FATIGUE 0"
+	survival_label.position = Vector2(18, 98)
+	survival_label.add_theme_font_size_override("font_size", 14)
+	survival_label.add_theme_color_override("font_color", Color(0.72, 0.9, 0.78))
+	layer.add_child(survival_label)
 
 	status_label = Label.new()
 	status_label.text = "Tap MINE or click to break a block"
