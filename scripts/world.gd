@@ -7,6 +7,10 @@ const BLOCK_SIZE := 1.0
 var player: CharacterBody3D
 var block_materials: Array[StandardMaterial3D] = []
 var resource_counts := {"Dirt": 0, "Stone": 0}
+const INVENTORY_SLOT_CAPACITY := 24
+const INVENTORY_STACK_SIZE := 99
+var inventory_panel: PanelContainer
+var inventory_contents_label: Label
 var resource_label: Label
 var status_label: Label
 var survival_label: Label
@@ -216,14 +220,40 @@ func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void
 func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) -> void:
 	if body != player:
 		return
-	resource_counts[resource_name] = int(resource_counts.get(resource_name, 0)) + 1
+	var current_count := int(resource_counts.get(resource_name, 0))
+	if current_count >= INVENTORY_SLOT_CAPACITY * INVENTORY_STACK_SIZE:
+		_set_status("Inventory is full! Make room first")
+		return
+	resource_counts[resource_name] = current_count + 1
 	drop.queue_free()
 	_update_resource_label()
-	_set_status("Collected " + resource_name + "! ")
+	_update_inventory_contents()
+	_set_status("Collected " + resource_name + "!")
 
 func _update_resource_label() -> void:
 	if resource_label:
 		resource_label.text = "DIRT: %d    STONE: %d" % [resource_counts["Dirt"], resource_counts["Stone"]]
+
+func _inventory_used_slots() -> int:
+	var used := 0
+	for item_name in resource_counts:
+		var amount := int(resource_counts[item_name])
+		if amount > 0:
+			used += int(ceil(float(amount) / float(INVENTORY_STACK_SIZE)))
+	return used
+
+func _update_inventory_contents() -> void:
+	if inventory_contents_label:
+		inventory_contents_label.text = "DIRT       x%d\nSTONE    x%d\n\nSlots: %d / %d" % [
+			resource_counts["Dirt"],
+			resource_counts["Stone"],
+			_inventory_used_slots(),
+			INVENTORY_SLOT_CAPACITY
+		]
+
+func _toggle_inventory() -> void:
+	if inventory_panel:
+		inventory_panel.visible = not inventory_panel.visible
 
 func _set_status(message: String) -> void:
 	if status_label:
@@ -285,6 +315,41 @@ func _create_hud() -> void:
 	_add_touch_button(layer, "→", Vector2(146, -126), Vector2(64, 64), "right")
 	_add_jump_button(layer)
 	_add_mine_button(layer)
+	_create_inventory_ui(layer)
+
+func _create_inventory_ui(layer: CanvasLayer) -> void:
+	var bag_button := Button.new()
+	bag_button.text = "BAG"
+	bag_button.size = Vector2(88, 48)
+	bag_button.anchor_left = 1.0
+	bag_button.anchor_top = 0.0
+	bag_button.anchor_right = 1.0
+	bag_button.anchor_bottom = 0.0
+	bag_button.offset_left = -106
+	bag_button.offset_top = 16
+	bag_button.offset_right = -18
+	bag_button.offset_bottom = 64
+	bag_button.pressed.connect(_toggle_inventory)
+	layer.add_child(bag_button)
+
+	inventory_panel = PanelContainer.new()
+	inventory_panel.name = "InventoryPanel"
+	inventory_panel.anchor_left = 1.0
+	inventory_panel.anchor_top = 0.0
+	inventory_panel.anchor_right = 1.0
+	inventory_panel.anchor_bottom = 0.0
+	inventory_panel.offset_left = -250
+	inventory_panel.offset_top = 72
+	inventory_panel.offset_right = -18
+	inventory_panel.offset_bottom = 218
+	inventory_panel.visible = false
+	layer.add_child(inventory_panel)
+
+	inventory_contents_label = Label.new()
+	inventory_contents_label.add_theme_font_size_override("font_size", 17)
+	inventory_contents_label.add_theme_color_override("font_color", Color.WHITE)
+	inventory_panel.add_child(inventory_contents_label)
+	_update_inventory_contents()
 
 func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
 	var button := Button.new()
