@@ -13,5 +13,6 @@ window/stretch/mode="canvas_items"
 [rendering]
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=true
 environment/defaults/default_clear_color=Color(0.42, 0.68, 0.88, 1)
