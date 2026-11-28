@@ -85,17 +85,17 @@ func _generate_starter_terrain() -> void:
 func _pick_ore_for_position(block_position: Vector3i) -> String:
 	# Deterministic placement: the same world coordinates always produce the same ore.
 	var roll := absi(hash(block_position)) % 10000
-	if roll < 25:
+	if roll < 150:
 		return "Coal"
-	if roll < 45:
+	if roll < 270:
 		return "Copper"
-	if roll < 65:
+	if roll < 370:
 		return "Iron"
-	if roll < 78:
+	if roll < 450:
 		return "Tin"
-	if roll < 90:
+	if roll < 510:
 		return "Silver"
-	if roll < 100:
+	if roll < 550:
 		return "Gold"
 	return ""
 
