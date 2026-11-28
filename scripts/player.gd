@@ -14,6 +14,35 @@ var touch_left := false
 var touch_right := false
 var touch_jump_requested := false
 
+# Core survival values. These will later connect to food, water, sleep,
+# climate zones, swimming and the illness system.
+var health := 100.0
+var hunger := 100.0
+var thirst := 100.0
+var fatigue := 0.0
+var oxygen := 100.0
+var body_temperature := 36.8
+
+func _process(delta: float) -> void:
+	# Slow, readable survival drain for the first playable survival layer.
+	hunger = maxf(0.0, hunger - 0.012 * delta)
+	thirst = maxf(0.0, thirst - 0.020 * delta)
+	fatigue = minf(100.0, fatigue + 0.010 * delta)
+	if hunger <= 0.0 or thirst <= 0.0:
+		health = maxf(0.0, health - 0.025 * delta)
+
+func restore_hunger(amount: float) -> void:
+	hunger = minf(100.0, hunger + maxf(0.0, amount))
+
+func restore_thirst(amount: float) -> void:
+	thirst = minf(100.0, thirst + maxf(0.0, amount))
+
+func recover_fatigue(amount: float) -> void:
+	fatigue = maxf(0.0, fatigue - maxf(0.0, amount))
+
+func change_health(amount: float) -> void:
+	health = clampf(health + amount, 0.0, 100.0)
+
 func _ready() -> void:
 	name = "Player"
 	position = Vector3(0, 3, 0)
