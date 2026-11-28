@@ -1,15 +1,15 @@
 # BlockWorld — Godot 4 rebuild
 
-This branch is the beginning of the new Godot 4 version. The earlier Three.js web prototype remains on the `main` branch.
+This branch is the Godot 4 version. The earlier Three.js web prototype remains on the `main` branch.
 
-## Added in this first foundation
-- Godot 4 project configured for the Mobile renderer.
-- A small generated voxel test island using grass, dirt, and stone blocks.
-- A first-person player controller with collision, gravity, jumping, and mouse/touch-drag camera look.
-- Basic sky, directional lighting, and a centered crosshair.
+## Project and validation
+- Godot 4 Mobile renderer.
+- Android export preset targeting arm64 devices (minimum Android SDK 23, target SDK 35).
+- GitHub Actions validates the Godot project and runs the functional ore mining, pickup, and save/load integration tests.
+- A separate Android build workflow attempts to export a debug APK and uploads it as a workflow artifact when successful.
 
-## Not implemented yet
-This is **not a finished game or an Android APK**. Block breaking, dropped resources and pickup, mobile movement buttons, swimming and oxygen, caves, large biomes, crafting, professions, weapons, and Android export still need to be built and tested.
+## Important testing limits
+A successful headless integration test or Android APK export does not prove the game runs correctly on a physical phone. Touch controls, performance, rendering, installation, and save persistence still require testing on a real Android device.
 
 ## Current controls
-Desktop prototype: WASD or arrow keys to move, Space to jump, mouse to look around.
+Desktop prototype: WASD or arrow keys to move, Space to jump, mouse to look around. Mobile touch controls are implemented in the game UI and still need real-device verification.
