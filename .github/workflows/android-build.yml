@@ -57,7 +57,7 @@ jobs:
       - name: Export Android APK (arm64)
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/BlockWorld-debug.apk
+          godot --headless --verbose --path . --export-debug "Android" build/BlockWorld-debug.apk
           test -s build/BlockWorld-debug.apk
 
       - name: Upload debug APK artifact
