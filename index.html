@@ -58,7 +58,7 @@ const CHUNK_SIZE=16, loadedChunks=new Set();
 function worldHash(x,z){const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v)}
 function ensureChunks(px,pz){
   const cx=Math.floor(px/CHUNK_SIZE),cz=Math.floor(pz/CHUNK_SIZE);
-  for(let oz=-2;oz<=2;oz++)for(let ox=-2;ox<=2;ox++){
+  for(let oz=-1;oz<=1;oz++)for(let ox=-1;ox<=1;ox++){
     const gx=cx+ox,gz=cz+oz,id=gx+','+gz;if(loadedChunks.has(id))continue;loadedChunks.add(id);
     const sx=gx*CHUNK_SIZE,sz=gz*CHUNK_SIZE;
     for(let x=sx;x<sx+CHUNK_SIZE;x++)for(let z=sz;z<sz+CHUNK_SIZE;z++){
@@ -71,8 +71,8 @@ function ensureChunks(px,pz){
         if(depth===2&&roll>.91)ore='coal';
         else if(depth===2&&roll>.86)ore='copper';
         else if(depth===3&&roll>.94)ore='iron';
-        else if(depth===4&&roll>.975)ore='gold';
         else if(depth===4&&roll>.991)ore='diamond';
+        else if(depth===4&&roll>.975)ore='gold';
         addBlock(x,-depth,z,ore);
       }
       if(x%4===0&&z%4===0&&worldHash(x,z)>.76&&Math.hypot(x-px,z-pz)>7&&!(x>=-9&&x<=-3&&z>=-3&&z<=3)){
