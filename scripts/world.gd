@@ -28,7 +28,7 @@ func _ready() -> void:
 	_load_game()
 
 func _create_materials() -> void:
-	for color in [
+	var colors := [
 		Color(0.22, 0.52, 0.24),
 		Color(0.38, 0.27, 0.17),
 		Color(0.42, 0.44, 0.47),
@@ -39,29 +39,70 @@ func _create_materials() -> void:
 		Color(0.78, 0.68, 0.24), # Gold
 		Color(0.72, 0.77, 0.82), # Silver
 		Color(0.48, 0.70, 0.76)  # Tin
-	]:
+	]
+	for index in range(colors.size()):
 		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		material.roughness = 1.0
+		material.albedo_color = Color.WHITE
+		material.albedo_texture = _create_block_texture(colors[index], index)
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		material.roughness = 0.92 if index < 4 else 0.62
+		material.metallic = 0.18 if index >= 5 else 0.0
 		block_materials.append(material)
+
+func _create_block_texture(base_color: Color, texture_seed: int) -> Texture2D:
+	# Small deterministic pixel textures add visible surface variation without external assets.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7301 + texture_seed * 997
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var cells: Array[float] = []
+	for cell_index in range(64):
+		cells.append(rng.randf_range(0.82, 1.16))
+	for y in range(64):
+		for x in range(64):
+			var cell_variation: float = cells[int(y / 8) * 8 + int(x / 8)]
+			var pixel_variation := rng.randf_range(0.90, 1.10)
+			var variation: float = cell_variation * pixel_variation
+			var pixel_color := Color(
+				clampf(base_color.r * variation, 0.0, 1.0),
+				clampf(base_color.g * variation, 0.0, 1.0),
+				clampf(base_color.b * variation, 0.0, 1.0),
+				1.0
+			)
+			if texture_seed >= 4 and rng.randf() < 0.045:
+				pixel_color = pixel_color.lerp(Color.WHITE, 0.28)
+			image.set_pixel(x, y, pixel_color)
+	return ImageTexture.create_from_image(image)
 
 func _create_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
-	environment.sky = Sky.new()
-	environment.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.28, 0.48)
+	sky_material.sky_horizon_color = Color(0.58, 0.73, 0.84)
+	sky_material.ground_bottom_color = Color(0.12, 0.16, 0.19)
+	sky_material.ground_horizon_color = Color(0.42, 0.52, 0.58)
+	sky.sky_material = sky_material
+	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.62, 0.70, 0.82)
-	environment.ambient_light_energy = 0.65
+	environment.ambient_light_color = Color(0.62, 0.72, 0.86)
+	environment.ambient_light_energy = 0.82
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Very light distance haze gives the island depth while staying inexpensive on mobile.
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.58, 0.70, 0.80)
+	environment.fog_density = 0.004
 	world_env.environment = environment
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_energy = 1.15
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 42.0
+	sun.shadow_bias = 0.06
 	add_child(sun)
 
 func _generate_starter_terrain() -> void:
@@ -251,22 +292,21 @@ func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void
 	drop.add_to_group("resource_drops")
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.28, 0.28, 0.28)
+	mesh.size = Vector3(0.30, 0.30, 0.30)
 	mesh_instance.mesh = mesh
-	var material := StandardMaterial3D.new()
-	var drop_colors := {
-		"Dirt": Color(0.48, 0.34, 0.22),
-		"Stone": Color(0.58, 0.61, 0.65),
-		"Coal": Color(0.16, 0.17, 0.19),
-		"Copper": Color(0.82, 0.39, 0.20),
-		"Iron": Color(0.76, 0.63, 0.48),
-		"Gold": Color(0.95, 0.78, 0.20),
-		"Silver": Color(0.78, 0.83, 0.90),
-		"Tin": Color(0.52, 0.76, 0.82)
-	}
-	material.albedo_color = drop_colors.get(resource_name, Color(0.58, 0.61, 0.65))
-	material.roughness = 0.9
+	var texture_index := 0
+	match resource_name:
+		"Stone": texture_index = 2
+		"Coal": texture_index = 4
+		"Copper": texture_index = 5
+		"Iron": texture_index = 6
+		"Gold": texture_index = 7
+		"Silver": texture_index = 8
+		"Tin": texture_index = 9
+	var material := block_materials[texture_index].duplicate() as StandardMaterial3D
+	material.roughness = 0.72
 	mesh_instance.material_override = material
+	mesh_instance.rotation_degrees = Vector3(18, 28, 12)
 	drop.add_child(mesh_instance)
 	var collision := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
@@ -274,6 +314,8 @@ func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void
 	collision.shape = shape
 	drop.add_child(collision)
 	drop.set_meta("resource_name", resource_name)
+	drop.set_meta("rest_y", drop_position.y)
+	drop.set_meta("bob_phase", float(abs(hash(drop_position))) * 0.001)
 	drop.body_entered.connect(_on_drop_body_entered.bind(resource_name, drop))
 	add_child(drop)
 
@@ -334,6 +376,13 @@ func _process(delta: float) -> void:
 	if autosave_elapsed >= AUTOSAVE_INTERVAL:
 		autosave_elapsed = 0.0
 		_save_game()
+	var animation_time := Time.get_ticks_msec() * 0.001
+	for drop in get_tree().get_nodes_in_group("resource_drops"):
+		if is_instance_valid(drop) and drop is Area3D:
+			var rest_y := float(drop.get_meta("rest_y", drop.position.y))
+			var phase := float(drop.get_meta("bob_phase", 0.0))
+		drop.position.y = rest_y + sin(animation_time * 2.2 + phase) * 0.075
+			drop.rotate_y(delta * 1.35)
 	if survival_label and player:
 		survival_label.text = "HP %d   HUNGER %d   THIRST %d   FATIGUE %d" % [
 			roundi(player.health),
@@ -348,7 +397,29 @@ func _notification(what: int) -> void:
 		_save_game()
 
 func _load_game() -> void:
+	# Validate the restored spawn after the physics server has synchronized the world.
+	call_deferred("_validate_player_spawn")
 	var save_data := ConfigFile.new()
+func _validate_player_spawn() -> void:
+	await get_tree().physics_frame
+	if player == null or not is_instance_valid(player):
+		return
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.72
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.transform = Transform3D(Basis(), player.global_position + Vector3(0, 0.86, 0))
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	query.margin = 0.04
+	var overlaps := get_world_3d().direct_space_state.intersect_shape(query, 8)
+	if not overlaps.is_empty():
+		# The old saved position may now intersect terrain; return to a known clear spawn.
+		player.global_position = Vector3(0, 3.4, 0)
+		player.velocity = Vector3.ZERO
+		_set_status("Spawn position corrected")
+
 	if save_data.load(SAVE_PATH) != OK:
 		return
 	var saved_inventory: Variant = save_data.get_value("inventory", "items", resource_counts)
