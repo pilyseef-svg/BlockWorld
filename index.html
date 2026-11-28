@@ -39,9 +39,9 @@ button:active{background:#526fa8}#hint{position:absolute;top:78px;left:50%;trans
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.fog=new THREE.Fog(0x91c9ee,24,68);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2.2,7);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.fog=new THREE.Fog(0x91c9ee,85,210);
+const camera=new THREE.PerspectiveCamera(82,innerWidth/innerHeight,.1,320);camera.position.set(0,2.2,7);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,1.65));const sun=new THREE.DirectionalLight(0xfff2d6,2.8);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
 function voxelTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,64,64);let s=seed;for(let i=0;i<260;i++){s=(s*1664525+1013904223)>>>0;const x=s%64;s=(s*1664525+1013904223)>>>0;const y=s%64;const w=1+(s%5);ctx.globalAlpha=.12+(s%35)/100;ctx.fillStyle=accent;ctx.fillRect(x,y,w,w)}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
 const grassSideCanvas=document.createElement('canvas');grassSideCanvas.width=grassSideCanvas.height=64;const gs=grassSideCanvas.getContext('2d');gs.fillStyle='#80502f';gs.fillRect(0,0,64,64);gs.fillStyle='#579b3d';gs.fillRect(0,0,64,11);let grassSeed=91;for(let i=0;i<210;i++){grassSeed=(grassSeed*1664525+1013904223)>>>0;gs.globalAlpha=.12+(grassSeed%35)/100;gs.fillStyle=i%2?'#c18a52':'#b6dc70';gs.fillRect(grassSeed%64,(grassSeed>>>8)%64,1+(grassSeed%4),1+(grassSeed%3))}gs.globalAlpha=1;const grassSideTex=new THREE.CanvasTexture(grassSideCanvas);grassSideTex.colorSpace=THREE.SRGBColorSpace;grassSideTex.magFilter=THREE.LinearFilter;grassSideTex.minFilter=THREE.LinearMipmapLinearFilter;grassSideTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
@@ -52,12 +52,12 @@ function removeBlock(m){const d=m.userData;blocks.delete(key(d.x,d.y,d.z));scene
 for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass')}
 // A deliberately placed grove: smaller trunks and layered, irregular crowns instead of giant flat blobs.
 function makeTree(x,z,h=4,variant=0){for(let y=1;y<=h;y++)addBlock(x,y,z,'wood');const radius=variant===0?2:1;for(let dy=-1;dy<=2;dy++){const rr=dy===2?1:radius;for(let dx=-rr;dx<=rr;dx++)for(let dz=-rr;dz<=rr;dz++){const edge=Math.abs(dx)+Math.abs(dz);if(edge<=rr*2-(dy===-1?1:0)&&!(dx===0&&dz===0&&dy<1))addBlock(x+dx,h+dy,z+dz,'leaves')}}addBlock(x,h+3,z,'leaves')}
-[// Procedural forest: deterministic trees are distributed across generated chunks.
+// Procedural forest: deterministic trees are distributed across generated chunks.
 const CHUNK_SIZE=16, loadedChunks=new Set();
 function worldHash(x,z){const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v)}
 function ensureChunks(px,pz){
   const cx=Math.floor(px/CHUNK_SIZE),cz=Math.floor(pz/CHUNK_SIZE);
-  for(let oz=-1;oz<=1;oz++)for(let ox=-1;ox<=1;ox++){
+  for(let oz=-2;oz<=2;oz++)for(let ox=-2;ox<=2;ox++){
     const gx=cx+ox,gz=cz+oz,id=gx+','+gz;if(loadedChunks.has(id))continue;loadedChunks.add(id);
     const sx=gx*CHUNK_SIZE,sz=gz*CHUNK_SIZE;
     for(let x=sx;x<sx+CHUNK_SIZE;x++)for(let z=sz;z<sz+CHUNK_SIZE;z++){
@@ -89,7 +89,7 @@ for(let i=0;i<11;i++){const group=new THREE.Group();const cx=(i-5)*8,cz=-19-(i%3
 
 const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
 let yaw=0,pitch=0,mode='survival',selected='dirt',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0},health=20;
-const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.set(camera.position,camera.getWorldDirection(new THREE.Vector3()).normalize());ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
+const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
 function canMoveTo(nx,nz){
   const radius=.29;
   const minX=Math.floor(nx-radius-.5),maxX=Math.floor(nx+radius+.5),minZ=Math.floor(nz-radius-.5),maxZ=Math.floor(nz+radius+.5);
@@ -102,7 +102,7 @@ function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.
 function refresh(){document.querySelector('#wood').textContent=inventory.wood;document.querySelector('#stone').textContent=inventory.stone;document.querySelector('#health').textContent=health;document.querySelector('#mode').textContent=mode.toUpperCase();const bar=document.querySelector('#bar');bar.innerHTML='';['dirt','grass','stone','wood','plank'].forEach(t=>{const e=document.createElement('div');e.className='slot'+(selected===t?' selected':'');e.textContent=t+' '+(mode==='creative'?'∞':inventory[t]||0);e.onclick=()=>{selected=t;refresh()};bar.append(e)})}
 refresh();
 document.querySelector('#modeBtn').onclick=()=>{mode=mode==='survival'?'creative':'survival';document.querySelector('#modeBtn').textContent=mode==='survival'?'Creative mode':'Survival mode';refresh();toast(mode==='creative'?'Unlimited blocks enabled':'Survival mode enabled')};
-function mineTarget(){const hit=target();if(!hit){toast('وجّه علامة + إلى بلوكة قريبة');return}const m=hit.object,t=m.userData.type;if(mode==='survival'){if(t==='wood'||t==='leaves')inventory.wood++;else if(t==='stone')inventory.stone++;else inventory.dirt++}removeBlock(m);refresh();toast('تم تكسير البلوكة وجمع المورد')}
+let miningKey='',miningHits=0;function mineTarget(){const hit=target();if(!hit){toast('وجّه علامة + إلى بلوكة قريبة');return}const m=hit.object,t=m.userData.type,k=key(m.userData.x,m.userData.y,m.userData.z);if(miningKey!==k){miningKey=k;miningHits=0}const durability={grass:3,dirt:3,leaves:2,wood:5,stone:7,plank:4};const needed=durability[t]||3;miningHits++;if(miningHits<needed){toast('ضربات التكسير: '+miningHits+'/'+needed);return}if(mode==='survival'){if(t==='wood'||t==='leaves')inventory.wood++;else if(t==='stone')inventory.stone++;else inventory.dirt++}removeBlock(m);miningKey='';miningHits=0;refresh();toast('تم تكسير البلوكة وجمع المورد')}
 document.querySelector('#mine').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();mineTarget()});
 document.querySelector('#place').onclick=()=>{const hit=target();if(!hit){toast('Aim at a block to place');return}if(mode==='survival'&&!(inventory[selected]>0)){toast('Not enough '+selected);return}const n=hit.face.normal,p=hit.object.position;const x=Math.round(p.x+n.x),y=Math.round(p.y+n.y),z=Math.round(p.z+n.z);if(y<0||y>12)return;addBlock(x,y,z,selected);if(mode==='survival')inventory[selected]--;refresh()};
 document.querySelector('#craftBtn').onclick=()=>{if(mode==='creative'){toast('Creative mode: blocks are unlimited');return}if(inventory.wood<2){toast('Need 2 wood to craft 4 planks');return}inventory.wood-=2;inventory.plank+=4;selected='plank';refresh();toast('Crafted 4 wooden planks')};
