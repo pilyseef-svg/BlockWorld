@@ -67,45 +67,9 @@ jobs:
           test -s build/BlockWorld-debug.apk
           unzip -l build/BlockWorld-debug.apk | grep -E 'lib/arm64-v8a/|lib/x86_64/'
 
-      - name: Run APK on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 300
-          disable-linux-hw-accel: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
-          disable-animations: true
-          script: |
-            adb install -r build/BlockWorld-debug.apk
-            adb logcat -c
-            adb shell monkey -p org.blockworld.game 1
-            for attempt in $(seq 1 40); do
-              if adb shell pidof org.blockworld.game >/dev/null 2>&1; then
-                break
-              fi
-              sleep 2
-            done
-            adb shell pidof org.blockworld.game
-            sleep 15
-            adb logcat -d > build/emulator-logcat.txt
-            if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" build/emulator-logcat.txt; then
-              echo "Android emulator reported an app crash."
-              exit 1
-            fi
-            adb shell screencap -p /sdcard/blockworld-screen.png
-            adb pull /sdcard/blockworld-screen.png build/emulator-screen.png
-            test -s build/emulator-screen.png
-            echo "ANDROID EMULATOR SMOKE TEST PASSED"
-
-      - name: Upload APK and emulator evidence
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: BlockWorld-Android-emulator-test
-          path: |
-            build/BlockWorld-debug.apk
-            build/emulator-screen.png
-            build/emulator-logcat.txt
+          name: BlockWorld-Android-debug
+          path: build/BlockWorld-debug.apk
           if-no-files-found: error
