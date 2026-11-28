@@ -39,17 +39,33 @@ button:active{background:#526fa8}#hint{position:absolute;top:78px;left:50%;trans
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8cc8f0);scene.fog=new THREE.Fog(0x8cc8f0,20,55);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.fog=new THREE.Fog(0x91c9ee,24,68);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2.2,7);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,2));const sun=new THREE.DirectionalLight(0xfff2d6,2.1);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,1.65));const sun=new THREE.DirectionalLight(0xfff2d6,2.8);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
 function voxelTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,64,64);let s=seed;for(let i=0;i<260;i++){s=(s*1664525+1013904223)>>>0;const x=s%64;s=(s*1664525+1013904223)>>>0;const y=s%64;const w=1+(s%5);ctx.globalAlpha=.12+(s%35)/100;ctx.fillStyle=accent;ctx.fillRect(x,y,w,w)}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
 const grassSideCanvas=document.createElement('canvas');grassSideCanvas.width=grassSideCanvas.height=64;const gs=grassSideCanvas.getContext('2d');gs.fillStyle='#80502f';gs.fillRect(0,0,64,64);gs.fillStyle='#579b3d';gs.fillRect(0,0,64,11);let grassSeed=91;for(let i=0;i<210;i++){grassSeed=(grassSeed*1664525+1013904223)>>>0;gs.globalAlpha=.12+(grassSeed%35)/100;gs.fillStyle=i%2?'#c18a52':'#b6dc70';gs.fillRect(grassSeed%64,(grassSeed>>>8)%64,1+(grassSeed%4),1+(grassSeed%3))}gs.globalAlpha=1;const grassSideTex=new THREE.CanvasTexture(grassSideCanvas);grassSideTex.colorSpace=THREE.SRGBColorSpace;grassSideTex.magFilter=THREE.LinearFilter;grassSideTex.minFilter=THREE.LinearMipmapLinearFilter;grassSideTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const mats={grass:new THREE.MeshStandardMaterial({map:voxelTexture('#579b3d','#b6dc70',11),roughness:1}),grassSide:new THREE.MeshStandardMaterial({map:grassSideTex,roughness:1}),dirt:new THREE.MeshStandardMaterial({map:voxelTexture('#80502f','#c18a52',22),roughness:1}),stone:new THREE.MeshStandardMaterial({map:voxelTexture('#777f88','#d0d5d9',33),roughness:.95}),wood:new THREE.MeshStandardMaterial({map:voxelTexture('#704326','#d49a58',44),roughness:1}),leaves:new THREE.MeshStandardMaterial({map:voxelTexture('#26753a','#8dc75a',55),roughness:1}),plank:new THREE.MeshStandardMaterial({map:voxelTexture('#b17a43','#f0c27a',66),roughness:1})};
 const geo=new THREE.BoxGeometry(1,1,1),blocks=new Map(),blockMeshes=[];const key=(x,y,z)=>x+','+y+','+z;
 function addBlock(x,y,z,type='grass'){const k=key(x,y,z);if(blocks.has(k))return;const material=type==='grass'?[mats.grassSide,mats.grassSide,mats.grass,mats.dirt,mats.grassSide,mats.grassSide]:(mats[type]||mats.dirt);const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.userData={x,y,z,type};m.castShadow=y>0;m.receiveShadow=true;scene.add(m);blocks.set(k,m);blockMeshes.push(m)}
 function removeBlock(m){const d=m.userData;blocks.delete(key(d.x,d.y,d.z));scene.remove(m);const i=blockMeshes.indexOf(m);if(i>=0)blockMeshes.splice(i,1)}
-for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass');if(Math.random()<.08&&Math.abs(x)+Math.abs(z)>5){for(let y=1;y<=3;y++)addBlock(x,y,z,'wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===4?1:0)<4)addBlock(x+dx,dy,z+dz,'leaves')}}
+for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass')}
+// A deliberately placed grove: smaller trunks and layered, irregular crowns instead of giant flat blobs.
+function makeTree(x,z,h=4,variant=0){for(let y=1;y<=h;y++)addBlock(x,y,z,'wood');const radius=variant===0?2:1;for(let dy=-1;dy<=2;dy++){const rr=dy===2?1:radius;for(let dx=-rr;dx<=rr;dx++)for(let dz=-rr;dz<=rr;dz++){const edge=Math.abs(dx)+Math.abs(dz);if(edge<=rr*2-(dy===-1?1:0)&&!(dx===0&&dz===0&&dy<1))addBlock(x+dx,h+dy,z+dz,'leaves')}}addBlock(x,h+3,z,'leaves')}
+[[-8,-6,4,0],[-3,-10,5,1],[5,-9,4,0],[9,-3,5,1],[-9,5,4,0],[7,7,4,1]].forEach(t=>makeTree(...t));
+// Small stone outcrops break up the flat green horizon.
+[[-5,5],[3,-4],[10,5],[-10,-1],[2,10]].forEach(([x,z],i)=>{addBlock(x,1,z,'stone');if(i%2===0)addBlock(x+1,1,z,'stone');if(i===2)addBlock(x,2,z,'stone')});
+// Sand-edged pond with a reflective, gently animated water surface.
+const sandMat=new THREE.MeshStandardMaterial({color:0xc8b47c,roughness:1});
+for(let x=-8;x<=-4;x++)for(let z=-2;z<=2;z++){const g=blocks.get(key(x,0,z));if(g){removeBlock(g);const sand=new THREE.Mesh(geo,sandMat);sand.position.set(x,0,z);sand.receiveShadow=true;scene.add(sand)}}
+const waterGeo=new THREE.PlaneGeometry(4.7,4.7,24,24);waterGeo.rotateX(-Math.PI/2);
+const waterMat=new THREE.MeshPhysicalMaterial({color:0x48b9d1,roughness:.22,metalness:.08,transparent:true,opacity:.78,clearcoat:1,clearcoatRoughness:.12});
+const pond=new THREE.Mesh(waterGeo,waterMat);pond.position.set(-6,.53,0);scene.add(pond);
+const pondEdges=new THREE.Mesh(new THREE.BoxGeometry(5.2,.08,5.2),new THREE.MeshStandardMaterial({color:0xb8a16a,roughness:1}));pondEdges.position.set(-6,.45,0);scene.add(pondEdges);
+// Tiny tufts and flowers add scale and color to the grass without cluttering the play area.
+const tuftMat=new THREE.MeshStandardMaterial({color:0x3f8c39,roughness:1,side:THREE.DoubleSide});
+const flowerMats=[0xf2d36b,0xe9edf2,0xd98bb5].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
+for(let i=0;i<95;i++){const x=Math.floor(Math.random()*23)-11,z=Math.floor(Math.random()*23)-11;if(Math.abs(x)<2&&z>3)continue;if(x>=-9&&x<=-3&&z>=-3&&z<=3)continue;const tuft=new THREE.Group();for(let j=0;j<3;j++){const blade=new THREE.Mesh(new THREE.ConeGeometry(.045,.35,4),tuftMat);blade.position.set((j-1)*.09,.17,0);blade.rotation.z=(j-1)*-.32;tuft.add(blade)}tuft.position.set(x+.25,.51,z+.25);scene.add(tuft);if(i%5===0){const flower=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),flowerMats[i%3]);flower.position.set(x+.25,.78,z+.25);scene.add(flower)}}
 
 // Soft distant clouds add depth to the sky without obscuring the world.
 const cloudMat=new THREE.MeshLambertMaterial({color:0xf5f8ff,transparent:true,opacity:.82});
@@ -81,7 +97,7 @@ document.querySelector('#jobPractice').addEventListener('click',()=>{const j=pro
 updateProfessionUI();
 
 const aimBox=new THREE.BoxHelper(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffe27a,wireframe:true})),0xffe27a);aimBox.visible=false;scene.add(aimBox);
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const pos=waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,Math.sin(clock.elapsedTime*1.3+x*1.7+z)*.018)}pos.needsUpdate=true;waterGeo.computeVertexNormals();camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
 const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const velocity=forward.multiplyScalar(-moveZ).add(right.multiplyScalar(moveX));if(velocity.length()>1)velocity.normalize();player.x+=velocity.x*5*dt;player.z+=velocity.z*5*dt;player.vy-=16*dt;player.y+=player.vy*dt;if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true}camera.position.set(player.x,player.y,player.z);const aimed=target();aimBox.visible=!!aimed;if(aimed)aimBox.position.copy(aimed.object.position);renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
