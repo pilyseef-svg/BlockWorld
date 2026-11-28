@@ -233,6 +233,7 @@ func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) ->
 		_set_status("Inventory is full! Make room first")
 		return
 	resource_counts[resource_name] = current_count + 1
+	drop.remove_from_group("resource_drops")
 	drop.queue_free()
 	_save_game()
 	_update_resource_label()
