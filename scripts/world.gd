@@ -400,26 +400,6 @@ func _load_game() -> void:
 	# Validate the restored spawn after the physics server has synchronized the world.
 	call_deferred("_validate_player_spawn")
 	var save_data := ConfigFile.new()
-func _validate_player_spawn() -> void:
-	await get_tree().physics_frame
-	if player == null or not is_instance_valid(player):
-		return
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.36
-	capsule.height = 1.72
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = capsule
-	query.transform = Transform3D(Basis(), player.global_position + Vector3(0, 0.86, 0))
-	query.collision_mask = 1
-	query.exclude = [player.get_rid()]
-	query.margin = 0.04
-	var overlaps := get_world_3d().direct_space_state.intersect_shape(query, 8)
-	if not overlaps.is_empty():
-		# The old saved position may now intersect terrain; return to a known clear spawn.
-		player.global_position = Vector3(0, 3.4, 0)
-		player.velocity = Vector3.ZERO
-		_set_status("Spawn position corrected")
-
 	if save_data.load(SAVE_PATH) != OK:
 		return
 	var saved_inventory: Variant = save_data.get_value("inventory", "items", resource_counts)
@@ -460,6 +440,26 @@ func _validate_player_spawn() -> void:
 	_update_resource_label()
 	_update_inventory_contents()
 	_set_status("Saved progress loaded")
+
+func _validate_player_spawn() -> void:
+	await get_tree().physics_frame
+	if player == null or not is_instance_valid(player):
+		return
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.72
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.transform = Transform3D(Basis(), player.global_position + Vector3(0, 0.86, 0))
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	query.margin = 0.04
+	var overlaps := get_world_3d().direct_space_state.intersect_shape(query, 8)
+	if not overlaps.is_empty():
+		# The old saved position may now intersect terrain; return to a known clear spawn.
+		player.global_position = Vector3(0, 3.4, 0)
+		player.velocity = Vector3.ZERO
+		_set_status("Spawn position corrected")
 
 func _save_game() -> void:
 	if player == null:
