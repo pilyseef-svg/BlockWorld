@@ -221,7 +221,7 @@ func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) ->
 	if body != player:
 		return
 	var current_count := int(resource_counts.get(resource_name, 0))
-	if current_count >= INVENTORY_SLOT_CAPACITY * INVENTORY_STACK_SIZE:
+	if current_count % INVENTORY_STACK_SIZE == 0 and _inventory_used_slots() >= INVENTORY_SLOT_CAPACITY:
 		_set_status("Inventory is full! Make room first")
 		return
 	resource_counts[resource_name] = current_count + 1
