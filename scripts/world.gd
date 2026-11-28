@@ -125,6 +125,7 @@ func _mine_target_block() -> void:
 	var block_position := collider.global_position
 	var material_index := int(collider.get_meta("material_index", 0))
 	var resource_name := "Stone" if material_index == 2 else "Dirt"
+	_spawn_block_break_particles(block_position, material_index)
 	collider.queue_free()
 	_spawn_resource_drop(block_position + Vector3(0, 0.55, 0), resource_name)
 	_set_status(resource_name + " block broken — collect the drop")
@@ -327,3 +328,39 @@ func _add_mine_button(layer: CanvasLayer) -> void:
 	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(_mine_target_block)
 	layer.add_child(button)
+
+func _spawn_block_break_particles(break_position: Vector3, material_index: int) -> void:
+	# A small one-shot burst keeps the block-break effect lightweight on mobile.
+	var particles := CPUParticles3D.new()
+	particles.name = "BlockBreakDust"
+	particles.amount = 12
+	particles.lifetime = 0.55
+	particles.one_shot = true
+	particles.explosiveness = 1.0
+	particles.emitting = false
+	particles.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.direction = Vector3(0, 1, 0)
+	particle_material.spread = 180.0
+	particle_material.initial_velocity_min = 1.0
+	particle_material.initial_velocity_max = 2.4
+	particle_material.gravity = Vector3(0, -5.5, 0)
+	particle_material.scale_min = 0.07
+	particle_material.scale_max = 0.13
+	particle_material.color = Color(0.48, 0.34, 0.22, 0.9) if material_index != 2 else Color(0.58, 0.61, 0.65, 0.9)
+	particles.process_material = particle_material
+
+	var particle_mesh := BoxMesh.new()
+	particle_mesh.size = Vector3(0.11, 0.11, 0.11)
+	var particle_mesh_material := StandardMaterial3D.new()
+	particle_mesh_material.albedo_color = particle_material.color
+	particle_mesh_material.roughness = 1.0
+	particle_mesh.material = particle_mesh_material
+	particles.draw_pass_1 = particle_mesh
+
+	add_child(particles)
+	particles.global_position = break_position
+	particles.finished.connect(particles.queue_free)
+	particles.emitting = true
+
