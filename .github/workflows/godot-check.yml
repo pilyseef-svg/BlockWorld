@@ -17,3 +17,5 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Run project headlessly
         run: timeout 20s godot --headless --path . --quit-after 5
+      - name: Run ore mining, pickup, and save/load integration tests
+        run: timeout 60s godot --headless --path . --script res://tests/ore_integration_test.gd
