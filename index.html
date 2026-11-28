@@ -52,7 +52,23 @@ function removeBlock(m){const d=m.userData;blocks.delete(key(d.x,d.y,d.z));scene
 for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass')}
 // A deliberately placed grove: smaller trunks and layered, irregular crowns instead of giant flat blobs.
 function makeTree(x,z,h=4,variant=0){for(let y=1;y<=h;y++)addBlock(x,y,z,'wood');const radius=variant===0?2:1;for(let dy=-1;dy<=2;dy++){const rr=dy===2?1:radius;for(let dx=-rr;dx<=rr;dx++)for(let dz=-rr;dz<=rr;dz++){const edge=Math.abs(dx)+Math.abs(dz);if(edge<=rr*2-(dy===-1?1:0)&&!(dx===0&&dz===0&&dy<1))addBlock(x+dx,h+dy,z+dz,'leaves')}}addBlock(x,h+3,z,'leaves')}
-[[-8,-6,4,0],[-3,-10,5,1],[5,-9,4,0],[9,-3,5,1],[-9,5,4,0],[7,7,4,1]].forEach(t=>makeTree(...t));
+[// Procedural forest: deterministic trees are distributed across generated chunks.
+const CHUNK_SIZE=16, loadedChunks=new Set();
+function worldHash(x,z){const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v)}
+function ensureChunks(px,pz){
+  const cx=Math.floor(px/CHUNK_SIZE),cz=Math.floor(pz/CHUNK_SIZE);
+  for(let oz=-1;oz<=1;oz++)for(let ox=-1;ox<=1;ox++){
+    const gx=cx+ox,gz=cz+oz,id=gx+','+gz;if(loadedChunks.has(id))continue;loadedChunks.add(id);
+    const sx=gx*CHUNK_SIZE,sz=gz*CHUNK_SIZE;
+    for(let x=sx;x<sx+CHUNK_SIZE;x++)for(let z=sz;z<sz+CHUNK_SIZE;z++){
+      addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass');
+      if(x%4===0&&z%4===0&&worldHash(x,z)>.76&&Math.hypot(x-px,z-pz)>7&&!(x>=-9&&x<=-3&&z>=-3&&z<=3)){
+        const h=3+Math.floor(worldHash(x+19,z-23)*3);makeTree(x,z,h,worldHash(x-7,z+11)>.5?1:0);
+      }
+    }
+  }
+}
+ensureChunks(0,6);
 // Small stone outcrops break up the flat green horizon.
 [[-5,5],[3,-4],[10,5],[-10,-1],[2,10]].forEach(([x,z],i)=>{addBlock(x,1,z,'stone');if(i%2===0)addBlock(x+1,1,z,'stone');if(i===2)addBlock(x,2,z,'stone')});
 // Sand-edged pond with a reflective, gently animated water surface.
@@ -98,7 +114,20 @@ updateProfessionUI();
 
 const aimBox=new THREE.BoxHelper(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffe27a,wireframe:true})),0xffe27a);aimBox.visible=false;scene.add(aimBox);
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const pos=waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,Math.sin(clock.elapsedTime*1.3+x*1.7+z)*.018)}pos.needsUpdate=true;waterGeo.computeVertexNormals();camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
-const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const velocity=forward.multiplyScalar(-moveZ).add(right.multiplyScalar(moveX));if(velocity.length()>1)velocity.normalize();player.x+=velocity.x*5*dt;player.z+=velocity.z*5*dt;player.vy-=16*dt;player.y+=player.vy*dt;if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true}camera.position.set(player.x,player.y,player.z);const aimed=target();aimBox.visible=!!aimed;if(aimed)aimBox.position.copy(aimed.object.position);renderer.render(scene,camera)}
+const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const velocity=forward.multiplyScalar(-moveZ).add(right.multiplyScalar(moveX));if(velocity.length()>1)velocity.normalize();ensureChunks(player.x,player.z);
+const stepX=velocity.x*5*dt,stepZ=velocity.z*5*dt;
+function canMoveTo(nx,nz){
+  const radius=.29;
+  const minX=Math.floor(nx-radius),maxX=Math.floor(nx+radius),minZ=Math.floor(nz-radius),maxZ=Math.floor(nz+radius);
+  for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=1;by<=2;by++){
+    if(blocks.has(key(bx,by,bz))&&Math.abs(nx-bx)<.79&&Math.abs(nz-bz)<.79)return false;
+  }
+  return true;
+}
+if(canMoveTo(player.x+stepX,player.z))player.x+=stepX;
+if(canMoveTo(player.x,player.z+stepZ))player.z+=stepZ;
+ensureChunks(player.x,player.z);
+player.vy-=16*dt;player.y+=player.vy*dt;if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true}camera.position.set(player.x,player.y,player.z);const aimed=target();aimBox.visible=!!aimed;if(aimed)aimBox.position.copy(aimed.object.position);renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 <section id="professions" style="position:fixed;right:12px;top:68px;z-index:5;background:#111b2ddd;color:#fff;border:1px solid #6475a8;border-radius:12px;padding:9px;width:min(220px,48vw);font:12px system-ui"><b>🛠 Professions</b><div id="jobButtons" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0"><button data-job="Blacksmith">⚒ Smith</button><button data-job="Miner">⛏ Miner</button><button data-job="Farmer">🌱 Farmer</button><button data-job="Alchemist">⚗ Alchemist</button></div><div id="jobStatus">Blacksmith · Lv 1 · 0/20 XP</div><button id="jobPractice" style="width:100%;margin-top:7px">Practice +8 XP</button><small style="display:block;margin-top:5px;color:#c8d2ee">Switch freely; every job keeps its own level.</small></section></body></html>
