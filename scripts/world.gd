@@ -568,21 +568,21 @@ func _spawn_block_break_particles(break_position: Vector3, material_index: int) 
 	particles.emitting = false
 	particles.visibility_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
 
-	var particle_material := ParticleProcessMaterial.new()
-	particle_material.direction = Vector3(0, 1, 0)
-	particle_material.spread = 180.0
-	particle_material.initial_velocity_min = 1.0
-	particle_material.initial_velocity_max = 2.4
-	particle_material.gravity = Vector3(0, -5.5, 0)
-	particle_material.scale_min = 0.07
-	particle_material.scale_max = 0.13
-	particle_material.color = Color(0.48, 0.34, 0.22, 0.9) if material_index != 2 else Color(0.58, 0.61, 0.65, 0.9)
-	particles.process_material = particle_material
+	var effect_color := Color(0.48, 0.34, 0.22, 0.9) if material_index != 2 else Color(0.58, 0.61, 0.65, 0.9)
+	# CPUParticles3D exposes particle controls directly; it does not use ParticleProcessMaterial.
+	particles.direction = Vector3(0, 1, 0)
+	particles.spread = 180.0
+	particles.initial_velocity_min = 1.0
+	particles.initial_velocity_max = 2.4
+	particles.gravity = Vector3(0, -5.5, 0)
+	particles.scale_amount_min = 0.07
+	particles.scale_amount_max = 0.13
+	particles.color = effect_color
 
 	var particle_mesh := BoxMesh.new()
 	particle_mesh.size = Vector3(0.11, 0.11, 0.11)
 	var particle_mesh_material := StandardMaterial3D.new()
-	particle_mesh_material.albedo_color = particle_material.color
+	particle_mesh_material.albedo_color = effect_color
 	particle_mesh_material.roughness = 1.0
 	particle_mesh.material = particle_mesh_material
 	particles.draw_pass_1 = particle_mesh
