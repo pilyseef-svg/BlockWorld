@@ -7,6 +7,7 @@ const BLOCK_SIZE := 1.0
 var player: CharacterBody3D
 var block_materials: Array[StandardMaterial3D] = []
 var resource_counts := {"Dirt": 0, "Stone": 0}
+var destroyed_block_positions: Array[Vector3] = []
 const INVENTORY_SLOT_CAPACITY := 24
 const INVENTORY_STACK_SIZE := 99
 var inventory_panel: PanelContainer
@@ -132,11 +133,13 @@ func _mine_target_block() -> void:
 		_set_status("Mining... %d/3" % mining_hits)
 		return
 	var block_position := collider.global_position
+	destroyed_block_positions.append(block_position)
 	var material_index := int(collider.get_meta("material_index", 0))
 	var resource_name := "Stone" if material_index == 2 else "Dirt"
 	_spawn_block_break_particles(block_position, material_index)
 	collider.queue_free()
 	_spawn_resource_drop(block_position + Vector3(0, 0.55, 0), resource_name)
+	_save_game()
 	_set_status(resource_name + " block broken — collect the drop")
 
 func _update_block_cracks(block: Node, stage: int) -> void:
@@ -218,6 +221,7 @@ func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void
 	shape.radius = 0.8
 	collision.shape = shape
 	drop.add_child(collision)
+	drop.set_meta("resource_name", resource_name)
 	drop.body_entered.connect(_on_drop_body_entered.bind(resource_name, drop))
 	add_child(drop)
 
@@ -237,7 +241,12 @@ func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) ->
 
 func _update_resource_label() -> void:
 	if resource_label:
-		resource_label.text = "DIRT: %d    STONE: %d" % [resource_counts["Dirt"], resource_counts["Stone"]]
+		var entries: Array[String] = []
+		for item_name in resource_counts.keys():
+			var amount := int(resource_counts[item_name])
+			if amount > 0:
+				entries.append("%s: %d" % [str(item_name).to_upper(), amount])
+		resource_label.text = "    ".join(entries) if not entries.is_empty() else "RESOURCES: 0"
 
 func _inventory_used_slots() -> int:
 	var used := 0
@@ -249,12 +258,15 @@ func _inventory_used_slots() -> int:
 
 func _update_inventory_contents() -> void:
 	if inventory_contents_label:
-		inventory_contents_label.text = "DIRT       x%d\nSTONE    x%d\n\nSlots: %d / %d" % [
-			resource_counts["Dirt"],
-			resource_counts["Stone"],
-			_inventory_used_slots(),
-			INVENTORY_SLOT_CAPACITY
-		]
+		var lines: Array[String] = []
+		for item_name in resource_counts.keys():
+			var amount := int(resource_counts[item_name])
+			if amount > 0:
+				lines.append("%s    x%d" % [str(item_name), amount])
+		if lines.is_empty():
+			lines.append("Your bag is empty")
+		lines.append("\\nSlots: %d / %d" % [_inventory_used_slots(), INVENTORY_SLOT_CAPACITY])
+		inventory_contents_label.text = "\\n".join(lines)
 
 func _toggle_inventory() -> void:
 	if inventory_panel:
@@ -284,19 +296,43 @@ func _notification(what: int) -> void:
 
 func _load_game() -> void:
 	var save_data := ConfigFile.new()
-	var load_error := save_data.load(SAVE_PATH)
-	if load_error != OK:
+	if save_data.load(SAVE_PATH) != OK:
 		return
-	resource_counts["Dirt"] = maxi(0, int(save_data.get_value("inventory", "Dirt", 0)))
-	resource_counts["Stone"] = maxi(0, int(save_data.get_value("inventory", "Stone", 0)))
+	var saved_inventory: Variant = save_data.get_value("inventory", "items", resource_counts)
+	if saved_inventory is Dictionary:
+		resource_counts.clear()
+		for item_name in saved_inventory:
+			resource_counts[str(item_name)] = maxi(0, int(saved_inventory[item_name]))
+	if not resource_counts.has("Dirt"):
+		resource_counts["Dirt"] = 0
+	if not resource_counts.has("Stone"):
+		resource_counts["Stone"] = 0
+	var saved_blocks: Variant = save_data.get_value("world", "destroyed_blocks", [])
+	if saved_blocks is Array:
+		destroyed_block_positions.clear()
+		for saved_block in saved_blocks:
+			if saved_block is Vector3:
+				destroyed_block_positions.append(saved_block)
+		for child in get_children():
+			if child is StaticBody3D and child.has_meta("is_block") and child.position in destroyed_block_positions:
+				child.queue_free()
 	if player:
 		player.health = clampf(float(save_data.get_value("player", "health", 100.0)), 0.0, 100.0)
 		player.hunger = clampf(float(save_data.get_value("player", "hunger", 100.0)), 0.0, 100.0)
 		player.thirst = clampf(float(save_data.get_value("player", "thirst", 100.0)), 0.0, 100.0)
 		player.fatigue = clampf(float(save_data.get_value("player", "fatigue", 0.0)), 0.0, 100.0)
+		player.oxygen = clampf(float(save_data.get_value("player", "oxygen", 100.0)), 0.0, 100.0)
+		player.body_temperature = float(save_data.get_value("player", "body_temperature", 36.8))
 		var saved_position: Variant = save_data.get_value("player", "position", player.position)
 		if saved_position is Vector3:
 			player.position = saved_position
+		player.rotation = save_data.get_value("player", "rotation", player.rotation)
+		player.pitch = float(save_data.get_value("player", "pitch", player.pitch))
+	var saved_drops: Variant = save_data.get_value("world", "drops", [])
+	if saved_drops is Array:
+		for saved_drop in saved_drops:
+			if saved_drop is Dictionary and saved_drop.has("item") and saved_drop.has("position") and saved_drop["position"] is Vector3:
+				_spawn_resource_drop(saved_drop["position"], str(saved_drop["item"]))
 	_update_resource_label()
 	_update_inventory_contents()
 	_set_status("Saved progress loaded")
@@ -305,15 +341,24 @@ func _save_game() -> void:
 	if player == null:
 		return
 	var save_data := ConfigFile.new()
-	save_data.set_value("inventory", "Dirt", int(resource_counts["Dirt"]))
-	save_data.set_value("inventory", "Stone", int(resource_counts["Stone"]))
+	# Dictionary-based saving automatically includes every resource added later.
+	save_data.set_value("inventory", "items", resource_counts.duplicate(true))
+	save_data.set_value("world", "destroyed_blocks", destroyed_block_positions.duplicate())
+	var saved_drops: Array[Dictionary] = []
+	for drop in get_tree().get_nodes_in_group("resource_drops"):
+		if is_instance_valid(drop) and drop is Area3D:
+			saved_drops.append({"item": str(drop.get_meta("resource_name", "Dirt")), "position": drop.global_position})
+	save_data.set_value("world", "drops", saved_drops)
 	save_data.set_value("player", "health", player.health)
 	save_data.set_value("player", "hunger", player.hunger)
 	save_data.set_value("player", "thirst", player.thirst)
 	save_data.set_value("player", "fatigue", player.fatigue)
+	save_data.set_value("player", "oxygen", player.oxygen)
+	save_data.set_value("player", "body_temperature", player.body_temperature)
 	save_data.set_value("player", "position", player.position)
-	var save_error := save_data.save(SAVE_PATH)
-	if save_error != OK:
+	save_data.set_value("player", "rotation", player.rotation)
+	save_data.set_value("player", "pitch", player.pitch)
+	if save_data.save(SAVE_PATH) != OK:
 		_set_status("Save failed — progress may not be stored")
 
 func _create_hud() -> void:
