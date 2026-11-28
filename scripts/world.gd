@@ -85,8 +85,9 @@ func _create_player() -> void:
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+
 	var label := Label.new()
-	label.text = "BLOCKWORLD  |  Prototype  |  WASD to move • Space to jump"
+	label.text = "BLOCKWORLD  |  Prototype"
 	label.position = Vector2(18, 16)
 	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_color", Color.WHITE)
@@ -99,3 +100,53 @@ func _create_hud() -> void:
 	crosshair.add_theme_font_size_override("font_size", 28)
 	crosshair.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(crosshair)
+
+	# Touch controls: a four-button movement pad and a jump button.
+	_add_touch_button(layer, "↑", Vector2(78, -190), Vector2(64, 64), "forward")
+	_add_touch_button(layer, "↓", Vector2(78, -62), Vector2(64, 64), "backward")
+	_add_touch_button(layer, "←", Vector2(10, -126), Vector2(64, 64), "left")
+	_add_touch_button(layer, "→", Vector2(146, -126), Vector2(64, 64), "right")
+	_add_jump_button(layer)
+
+func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.size = button_size
+	button.anchor_left = 0.0
+	button.anchor_top = 1.0
+	button.anchor_right = 0.0
+	button.anchor_bottom = 1.0
+	button.offset_left = offset.x
+	button.offset_top = offset.y
+	button.offset_right = offset.x + button_size.x
+	button.offset_bottom = offset.y + button_size.y
+	button.modulate = Color(1, 1, 1, 0.78)
+	button.add_theme_font_size_override("font_size", 26)
+	button.button_down.connect(_on_touch_direction.bind(direction, true))
+	button.button_up.connect(_on_touch_direction.bind(direction, false))
+	layer.add_child(button)
+
+func _add_jump_button(layer: CanvasLayer) -> void:
+	var button := Button.new()
+	button.text = "JUMP"
+	button.size = Vector2(104, 76)
+	button.anchor_left = 1.0
+	button.anchor_top = 1.0
+	button.anchor_right = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = -132
+	button.offset_top = -112
+	button.offset_right = -28
+	button.offset_bottom = -36
+	button.modulate = Color(1, 1, 1, 0.82)
+	button.add_theme_font_size_override("font_size", 18)
+	button.pressed.connect(_on_touch_jump)
+	layer.add_child(button)
+
+func _on_touch_direction(direction: String, pressed: bool) -> void:
+	if player and player.has_method("set_touch_direction"):
+		player.set_touch_direction(direction, pressed)
+
+func _on_touch_jump() -> void:
+	if player and player.has_method("request_touch_jump"):
+		player.request_touch_jump()
