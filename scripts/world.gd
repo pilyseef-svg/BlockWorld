@@ -6,6 +6,9 @@ const BLOCK_SIZE := 1.0
 
 var player: CharacterBody3D
 var block_materials: Array[StandardMaterial3D] = []
+var resource_counts := {"Dirt": 0, "Stone": 0}
+var resource_label: Label
+var status_label: Label
 
 func _ready() -> void:
 	_create_materials()
@@ -62,6 +65,7 @@ func _add_block(block_position: Vector3, material_index: int) -> void:
 	var body := StaticBody3D.new()
 	body.position = block_position
 	body.set_meta("is_block", true)
+	body.set_meta("material_index", material_index)
 
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -82,6 +86,73 @@ func _create_player() -> void:
 	player.set_script(PLAYER_SCRIPT)
 	add_child(player)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_mine_target_block()
+
+func _mine_target_block() -> void:
+	if player == null or player.get("camera") == null:
+		return
+	var camera := player.get("camera") as Camera3D
+	var origin := camera.global_position
+	var end := origin + (-camera.global_transform.basis.z * 5.5)
+	var query := PhysicsRayQueryParameters3D.create(origin, end)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_set_status("No block in reach")
+		return
+	var collider := hit.get("collider") as Node
+	if collider == null or not collider.has_meta("is_block"):
+		_set_status("Aim at a block")
+		return
+	var block_position := collider.global_position
+	var material_index := int(collider.get_meta("material_index", 0))
+	var resource_name := "Stone" if material_index == 2 else "Dirt"
+	collider.queue_free()
+	_spawn_resource_drop(block_position + Vector3(0, 0.55, 0), resource_name)
+	_set_status(resource_name + " block broken — collect the drop")
+
+func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void:
+	var drop := Area3D.new()
+	drop.name = resource_name + "Drop"
+	drop.position = drop_position
+	drop.collision_layer = 0
+	drop.collision_mask = 1
+	drop.add_to_group("resource_drops")
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.28, 0.28, 0.28)
+	mesh_instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.48, 0.34, 0.22) if resource_name == "Dirt" else Color(0.58, 0.61, 0.65)
+	material.roughness = 0.9
+	mesh_instance.material_override = material
+	drop.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.8
+	collision.shape = shape
+	drop.add_child(collision)
+	drop.body_entered.connect(_on_drop_body_entered.bind(resource_name, drop))
+	add_child(drop)
+
+func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) -> void:
+	if body != player:
+		return
+	resource_counts[resource_name] = int(resource_counts.get(resource_name, 0)) + 1
+	drop.queue_free()
+	_update_resource_label()
+	_set_status("Collected " + resource_name + "! ")
+
+func _update_resource_label() -> void:
+	if resource_label:
+		resource_label.text = "DIRT: %d    STONE: %d" % [resource_counts["Dirt"], resource_counts["Stone"]]
+
+func _set_status(message: String) -> void:
+	if status_label:
+		status_label.text = message
+
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -101,12 +172,27 @@ func _create_hud() -> void:
 	crosshair.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(crosshair)
 
-	# Touch controls: a four-button movement pad and a jump button.
+	resource_label = Label.new()
+	resource_label.text = "DIRT: 0    STONE: 0"
+	resource_label.position = Vector2(18, 44)
+	resource_label.add_theme_font_size_override("font_size", 16)
+	resource_label.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(resource_label)
+
+	status_label = Label.new()
+	status_label.text = "Tap MINE or click to break a block"
+	status_label.position = Vector2(18, 72)
+	status_label.add_theme_font_size_override("font_size", 14)
+	status_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.65))
+	layer.add_child(status_label)
+
+	# Touch controls: a four-button movement pad, jump, and mining.
 	_add_touch_button(layer, "↑", Vector2(78, -190), Vector2(64, 64), "forward")
 	_add_touch_button(layer, "↓", Vector2(78, -62), Vector2(64, 64), "backward")
 	_add_touch_button(layer, "←", Vector2(10, -126), Vector2(64, 64), "left")
 	_add_touch_button(layer, "→", Vector2(146, -126), Vector2(64, 64), "right")
 	_add_jump_button(layer)
+	_add_mine_button(layer)
 
 func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
 	var button := Button.new()
@@ -150,3 +236,20 @@ func _on_touch_direction(direction: String, pressed: bool) -> void:
 func _on_touch_jump() -> void:
 	if player and player.has_method("request_touch_jump"):
 		player.request_touch_jump()
+
+func _add_mine_button(layer: CanvasLayer) -> void:
+	var button := Button.new()
+	button.text = "MINE"
+	button.size = Vector2(104, 68)
+	button.anchor_left = 1.0
+	button.anchor_top = 1.0
+	button.anchor_right = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = -132
+	button.offset_top = -196
+	button.offset_right = -28
+	button.offset_bottom = -128
+	button.modulate = Color(1.0, 0.86, 0.58, 0.9)
+	button.add_theme_font_size_override("font_size", 18)
+	button.pressed.connect(_mine_target_block)
+	layer.add_child(button)
