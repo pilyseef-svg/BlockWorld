@@ -22,8 +22,9 @@ func _run_integration_test() -> void:
 	await physics_frame
 	await physics_frame
 
-	_check(world.player != null, "world creates the player")
-	if world.player == null:
+	var player := world.get("player") as CharacterBody3D
+	_check(player != null, "world creates the player")
+	if player == null:
 		quit(1)
 		return
 
@@ -40,13 +41,13 @@ func _run_integration_test() -> void:
 		_check(int(generated_counts[ore_name]) > 0, ore_name + " generates in the world")
 
 	# Mine one block of each ore through the real camera raycast and mining method.
-	var camera: Camera3D = world.player.get("camera")
+	var camera := player.get("camera") as Camera3D
 	var test_position: Vector3 = camera.global_position + Vector3(0, 0, -2.5)
 	for ore_name in ORE_NAMES:
-		var before_count := int(world.resource_counts.get(ore_name, 0))
-		world._add_block(test_position, world._ore_material_index(ore_name), ore_name)
+		var before_count := int((world.get("resource_counts") as Dictionary).get(ore_name, 0))
+		world.call("_add_block", test_position, world.call("_ore_material_index", ore_name), ore_name)
 		await physics_frame
-		world._mine_target_block()
+		world.call("_mine_target_block")
 		world._mine_target_block()
 		world._mine_target_block()
 		await physics_frame
@@ -59,16 +60,17 @@ func _run_integration_test() -> void:
 					break
 		_check(found_drop != null, ore_name + " mining creates the matching drop")
 		if found_drop != null:
-			world._on_drop_body_entered(world.player, ore_name, found_drop)
+			world.call("_on_drop_body_entered", player, ore_name, found_drop)
 		await process_frame
 		_check(int(world.resource_counts.get(ore_name, 0)) == before_count + 1,
 			ore_name + " pickup adds one item to inventory")
 
 	# Verify that the full resource dictionary survives a save/load round trip.
-	world._save_game()
-	var expected_counts: Dictionary = world.resource_counts.duplicate(true)
-	world.resource_counts.clear()
-	world._load_game()
+	world.call("_save_game")
+	var resource_counts: Dictionary = world.get("resource_counts")
+	var expected_counts: Dictionary = resource_counts.duplicate(true)
+	resource_counts.clear()
+	world.call("_load_game")
 	for ore_name in ORE_NAMES:
 		_check(int(world.resource_counts.get(ore_name, 0)) == int(expected_counts.get(ore_name, 0)),
 			ore_name + " inventory amount survives save/load")
