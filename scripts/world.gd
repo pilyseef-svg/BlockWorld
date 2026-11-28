@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
 const WORLD_RADIUS := 12
 const BLOCK_SIZE := 1.0
 
@@ -487,52 +488,127 @@ func _save_game() -> void:
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
+	layer.name = "GameHUD"
 	add_child(layer)
 
-	var label := Label.new()
-	label.text = "BLOCKWORLD  |  Prototype"
-	label.position = Vector2(18, 16)
-	label.add_theme_font_size_override("font_size", 18)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	layer.add_child(label)
+	var root := Control.new()
+	root.name = "HUDRoot"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	var top_panel := PanelContainer.new()
+	top_panel.position = Vector2(18, 16)
+	top_panel.custom_minimum_size = Vector2(292, 112)
+	top_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.025, 0.055, 0.095, 0.88), Color(0.10, 0.72, 0.88, 0.85), 15, 2))
+	root.add_child(top_panel)
+
+	var stats := VBoxContainer.new()
+	stats.add_theme_constant_override("separation", 5)
+	top_panel.add_child(stats)
+	var title := Label.new()
+	title.text = "BLOCKWORLD  /  SURVIVAL"
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", Color(0.55, 0.91, 1.0))
+	stats.add_child(title)
+
+	survival_label = Label.new()
+	survival_label.text = "HP 100   FOOD 100   WATER 100"
+	survival_label.add_theme_font_size_override("font_size", 14)
+	survival_label.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	stats.add_child(survival_label)
+
+	resource_label = Label.new()
+	resource_label.text = "DIRT 0     STONE 0"
+	resource_label.add_theme_font_size_override("font_size", 13)
+	resource_label.add_theme_color_override("font_color", Color(0.58, 0.83, 0.91))
+	stats.add_child(resource_label)
 
 	var crosshair := Label.new()
 	crosshair.text = "+"
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	crosshair.position = Vector2(-8, -16)
-	crosshair.add_theme_font_size_override("font_size", 28)
-	crosshair.add_theme_color_override("font_color", Color.WHITE)
-	layer.add_child(crosshair)
-
-	resource_label = Label.new()
-	resource_label.text = "DIRT: 0    STONE: 0"
-	resource_label.position = Vector2(18, 44)
-	resource_label.add_theme_font_size_override("font_size", 16)
-	resource_label.add_theme_color_override("font_color", Color.WHITE)
-	layer.add_child(resource_label)
-
-	survival_label = Label.new()
-	survival_label.text = "HP 100   HUNGER 100   THIRST 100   FATIGUE 0"
-	survival_label.position = Vector2(18, 98)
-	survival_label.add_theme_font_size_override("font_size", 14)
-	survival_label.add_theme_color_override("font_color", Color(0.72, 0.9, 0.78))
-	layer.add_child(survival_label)
+	crosshair.position = Vector2(-8, -17)
+	crosshair.add_theme_font_size_override("font_size", 30)
+	crosshair.add_theme_color_override("font_color", Color(0.88, 0.97, 1.0, 0.92))
+	root.add_child(crosshair)
 
 	status_label = Label.new()
-	status_label.text = "Tap MINE or click to break a block"
-	status_label.position = Vector2(18, 72)
+	status_label.text = "Explore • Mine • Build"
+	status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	status_label.position = Vector2(-150, -118)
+	status_label.size = Vector2(300, 32)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.add_theme_font_size_override("font_size", 14)
-	status_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.65))
-	layer.add_child(status_label)
+	status_label.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+	root.add_child(status_label)
 
-	# Touch controls: a four-button movement pad, jump, and mining.
-	_add_touch_button(layer, "↑", Vector2(78, -190), Vector2(64, 64), "forward")
-	_add_touch_button(layer, "↓", Vector2(78, -62), Vector2(64, 64), "backward")
-	_add_touch_button(layer, "←", Vector2(10, -126), Vector2(64, 64), "left")
-	_add_touch_button(layer, "→", Vector2(146, -126), Vector2(64, 64), "right")
-	_add_jump_button(layer)
-	_add_mine_button(layer)
+	var joystick := Control.new()
+	joystick.name = "VirtualJoystick"
+	joystick.set_script(JOYSTICK_SCRIPT)
+	joystick.anchor_left = 0.0
+	joystick.anchor_top = 1.0
+	joystick.anchor_right = 0.0
+	joystick.anchor_bottom = 1.0
+	joystick.offset_left = 22
+	joystick.offset_top = -206
+	joystick.offset_right = 206
+	joystick.offset_bottom = -22
+	joystick.z_index = 5
+	root.add_child(joystick)
+	joystick.vector_changed.connect(player.set_touch_move_vector)
+
+	_create_hotbar(root)
+	_add_jump_button(root)
+	_add_mine_button(root)
 	_create_inventory_ui(layer)
+
+func _make_panel_style(fill: Color, border_color: Color, corner_radius: int = 12, border_width: int = 1) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border_color
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(corner_radius)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+func _style_game_button(button: Button, accent: Color) -> void:
+	button.add_theme_stylebox_override("normal", _make_panel_style(Color(0.025, 0.065, 0.11, 0.88), accent, 18, 2))
+	button.add_theme_stylebox_override("hover", _make_panel_style(Color(0.055, 0.13, 0.19, 0.96), accent.lightened(0.15), 18, 2))
+	button.add_theme_stylebox_override("pressed", _make_panel_style(Color(0.08, 0.22, 0.29, 0.98), accent, 18, 3))
+	button.add_theme_color_override("font_color", Color(0.93, 0.98, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_font_size_override("font_size", 16)
+
+func _create_hotbar(root: Control) -> void:
+	var hotbar_panel := PanelContainer.new()
+	hotbar_panel.name = "Hotbar"
+	hotbar_panel.anchor_left = 0.5
+	hotbar_panel.anchor_top = 1.0
+	hotbar_panel.anchor_right = 0.5
+	hotbar_panel.anchor_bottom = 1.0
+	hotbar_panel.offset_left = -258
+	hotbar_panel.offset_top = -88
+	hotbar_panel.offset_right = 258
+	hotbar_panel.offset_bottom = -12
+	hotbar_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.015, 0.035, 0.065, 0.9), Color(0.12, 0.60, 0.78, 0.82), 13, 2))
+	root.add_child(hotbar_panel)
+
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation", 5)
+	hotbar_panel.add_child(slots)
+	var slot_names := ["DIRT", "STONE", "COAL", "COPPER", "IRON", "GOLD", "BAG"]
+	for index in range(slot_names.size()):
+		var slot := Button.new()
+		slot.text = slot_names[index]
+		slot.custom_minimum_size = Vector2(64, 54)
+		slot.add_theme_font_size_override("font_size", 11)
+		var slot_accent := Color(1.0, 0.72, 0.20) if index == 0 else Color(0.18, 0.58, 0.76)
+		_style_game_button(slot, slot_accent)
+		slots.add_child(slot)
 
 func _create_inventory_ui(layer: CanvasLayer) -> void:
 	var bag_button := Button.new()
@@ -542,10 +618,11 @@ func _create_inventory_ui(layer: CanvasLayer) -> void:
 	bag_button.anchor_top = 0.0
 	bag_button.anchor_right = 1.0
 	bag_button.anchor_bottom = 0.0
-	bag_button.offset_left = -106
-	bag_button.offset_top = 16
-	bag_button.offset_right = -18
-	bag_button.offset_bottom = 64
+	bag_button.offset_left = -108
+	bag_button.offset_top = 18
+	bag_button.offset_right = -20
+	bag_button.offset_bottom = 66
+	_style_game_button(bag_button, Color(0.95, 0.66, 0.20))
 	bag_button.pressed.connect(_toggle_inventory)
 	layer.add_child(bag_button)
 
@@ -555,17 +632,27 @@ func _create_inventory_ui(layer: CanvasLayer) -> void:
 	inventory_panel.anchor_top = 0.0
 	inventory_panel.anchor_right = 1.0
 	inventory_panel.anchor_bottom = 0.0
-	inventory_panel.offset_left = -250
-	inventory_panel.offset_top = 72
-	inventory_panel.offset_right = -18
-	inventory_panel.offset_bottom = 218
+	inventory_panel.offset_left = -270
+	inventory_panel.offset_top = 78
+	inventory_panel.offset_right = -20
+	inventory_panel.offset_bottom = 258
 	inventory_panel.visible = false
+	inventory_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.018, 0.045, 0.075, 0.96), Color(0.10, 0.72, 0.88), 14, 2))
 	layer.add_child(inventory_panel)
 
+	var inventory_box := VBoxContainer.new()
+	inventory_box.add_theme_constant_override("separation", 8)
+	inventory_panel.add_child(inventory_box)
+	var inventory_title := Label.new()
+	inventory_title.text = "BACKPACK  /  ITEMS"
+	inventory_title.add_theme_font_size_override("font_size", 15)
+	inventory_title.add_theme_color_override("font_color", Color(0.55, 0.91, 1.0))
+	inventory_box.add_child(inventory_title)
+
 	inventory_contents_label = Label.new()
-	inventory_contents_label.add_theme_font_size_override("font_size", 17)
-	inventory_contents_label.add_theme_color_override("font_color", Color.WHITE)
-	inventory_panel.add_child(inventory_contents_label)
+	inventory_contents_label.add_theme_font_size_override("font_size", 14)
+	inventory_contents_label.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0))
+	inventory_box.add_child(inventory_contents_label)
 	_update_inventory_contents()
 
 func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
@@ -586,20 +673,19 @@ func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, but
 	button.button_up.connect(_on_touch_direction.bind(direction, false))
 	layer.add_child(button)
 
-func _add_jump_button(layer: CanvasLayer) -> void:
+func _add_jump_button(layer: Control) -> void:
 	var button := Button.new()
 	button.text = "JUMP"
-	button.size = Vector2(104, 76)
+	button.size = Vector2(100, 76)
 	button.anchor_left = 1.0
 	button.anchor_top = 1.0
 	button.anchor_right = 1.0
 	button.anchor_bottom = 1.0
-	button.offset_left = -132
+	button.offset_left = -126
 	button.offset_top = -112
-	button.offset_right = -28
+	button.offset_right = -26
 	button.offset_bottom = -36
-	button.modulate = Color(1, 1, 1, 0.82)
-	button.add_theme_font_size_override("font_size", 18)
+	_style_game_button(button, Color(0.12, 0.82, 0.94))
 	button.pressed.connect(_on_touch_jump)
 	layer.add_child(button)
 
@@ -611,20 +697,19 @@ func _on_touch_jump() -> void:
 	if player and player.has_method("request_touch_jump"):
 		player.request_touch_jump()
 
-func _add_mine_button(layer: CanvasLayer) -> void:
+func _add_mine_button(layer: Control) -> void:
 	var button := Button.new()
 	button.text = "MINE"
-	button.size = Vector2(104, 68)
+	button.size = Vector2(100, 68)
 	button.anchor_left = 1.0
 	button.anchor_top = 1.0
 	button.anchor_right = 1.0
 	button.anchor_bottom = 1.0
-	button.offset_left = -132
-	button.offset_top = -196
-	button.offset_right = -28
-	button.offset_bottom = -128
-	button.modulate = Color(1.0, 0.86, 0.58, 0.9)
-	button.add_theme_font_size_override("font_size", 18)
+	button.offset_left = -126
+	button.offset_top = -194
+	button.offset_right = -26
+	button.offset_bottom = -126
+	_style_game_button(button, Color(1.0, 0.70, 0.22))
 	button.pressed.connect(_mine_target_block)
 	layer.add_child(button)
 
