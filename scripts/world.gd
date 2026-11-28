@@ -16,7 +16,7 @@ var resource_label: Label
 var status_label: Label
 var survival_label: Label
 var autosave_elapsed := 0.0
-const AUTOSAVE_INTERVAL := 15.0
+const AUTOSAVE_INTERVAL := 1.0
 const SAVE_PATH := "user://blockworld_save.cfg"
 
 func _ready() -> void:
