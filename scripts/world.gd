@@ -372,8 +372,14 @@ func _update_inventory_contents() -> void:
 		inventory_contents_label.text = "USED SLOTS  %d / %d" % [_inventory_used_slots(), INVENTORY_SLOT_CAPACITY]
 
 func _toggle_inventory() -> void:
-	if inventory_panel:
-		inventory_panel.visible = not inventory_panel.visible
+	if inventory_panel == null:
+		return
+	var opening := not inventory_panel.visible
+	inventory_panel.visible = opening
+	get_tree().paused = opening
+	if opening:
+		_update_inventory_contents()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _set_status(message: String) -> void:
 	if status_label:
@@ -614,13 +620,10 @@ func _create_hotbar(root: Control) -> void:
 		var slot := Button.new()
 		slot.text = slot_names[index]
 		slot.custom_minimum_size = Vector2(64, 54)
-		slot.add_theme_font_size_override("font_size", 11)
-		var slot_accent := Color(1.0, 0.72, 0.20) if index == 0 else Color(0.18, 0.58, 0.76)
-		_style_game_button(slot, slot_accent)
-		slots.add_child(slot)
-
-func _create_inventory_ui(layer: CanvasLayer) -> void:
+		slot.add_theme_font_size_override("font_sizefunc _create_inventory_ui(layer: CanvasLayer) -> void:
+	# Full-screen, touch-friendly inventory inspired by classic block-survival games.
 	var bag_button := Button.new()
+	bag_button.name = "OpenBackpackButton"
 	bag_button.text = "BAG"
 	bag_button.size = Vector2(88, 48)
 	bag_button.anchor_left = 1.0
@@ -637,52 +640,112 @@ func _create_inventory_ui(layer: CanvasLayer) -> void:
 
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
-	inventory_panel.anchor_left = 0.5
-	inventory_panel.anchor_top = 0.5
-	inventory_panel.anchor_right = 0.5
-	inventory_panel.anchor_bottom = 0.5
-	inventory_panel.offset_left = -300
-	inventory_panel.offset_top = -225
-	inventory_panel.offset_right = 300
-	inventory_panel.offset_bottom = 225
+	inventory_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inventory_panel.offset_left = 0
+	inventory_panel.offset_top = 0
+	inventory_panel.offset_right = 0
+	inventory_panel.offset_bottom = 0
 	inventory_panel.visible = false
-	inventory_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.055, 0.045, 0.035, 0.98), Color(0.66, 0.49, 0.27), 12, 3))
+	inventory_panel.z_index = 30
+	inventory_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	inventory_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	inventory_panel.add_theme_stylebox_override(
+		"panel",
+		_make_panel_style(Color(0.075, 0.065, 0.052, 0.985), Color(0.72, 0.56, 0.32), 0, 3)
+	)
 	layer.add_child(inventory_panel)
 
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	inventory_panel.add_child(margin)
+
 	var inventory_box := VBoxContainer.new()
-	inventory_box.add_theme_constant_override("separation", 12)
-	inventory_panel.add_child(inventory_box)
+	inventory_box.add_theme_constant_override("separation", 10)
+	margin.add_child(inventory_box)
+
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
 	inventory_box.add_child(header)
+
 	var inventory_title := Label.new()
-	inventory_title.text = "BACKPACK"
+	inventory_title.text = "INVENTORY"
 	inventory_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inventory_title.add_theme_font_size_override("font_size", 22)
-	inventory_title.add_theme_color_override("font_color", Color(0.96, 0.83, 0.62))
+	inventory_title.add_theme_font_size_override("font_size", 25)
+	inventory_title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.65))
 	header.add_child(inventory_title)
+
 	var close_button := Button.new()
-	close_button.text = "X"
-	close_button.custom_minimum_size = Vector2(44, 40)
-	_style_game_button(close_button, Color(0.82, 0.35, 0.25))
+	close_button.text = "✕"
+	close_button.custom_minimum_size = Vector2(52, 48)
+	_style_game_button(close_button, Color(0.86, 0.39, 0.27))
 	close_button.pressed.connect(_toggle_inventory)
 	header.add_child(close_button)
+
+	var subtitle := Label.new()
+	subtitle.text = "BACKPACK  •  ITEMS YOU HAVE COLLECTED"
+	subtitle.add_theme_font_size_override("font_size", 12)
+	subtitle.add_theme_color_override("font_color", Color(0.76, 0.70, 0.59))
+	inventory_box.add_child(subtitle)
+
+	var used_row := HBoxContainer.new()
+	inventory_box.add_child(used_row)
 	inventory_contents_label = Label.new()
-	inventory_contents_label.add_theme_font_size_override("font_size", 13)
-	inventory_contents_label.add_theme_color_override("font_color", Color(0.83, 0.82, 0.76))
-	inventory_box.add_child(inventory_contents_label)
+	inventory_contents_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_contents_label.add_theme_font_size_override("font_size", 14)
+	inventory_contents_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.73))
+	used_row.add_child(inventory_contents_label)
+
+	var divider := HSeparator.new()
+	inventory_box.add_child(divider)
+
 	var slot_grid := GridContainer.new()
-	slot_grid.columns = 6
-	slot_grid.add_theme_constant_override("h_separation", 7)
-	slot_grid.add_theme_constant_override("v_separation", 7)
+	slot_grid.name = "InventorySlotGrid"
+	slot_grid.columns = 4
+	slot_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	slot_grid.add_theme_constant_override("h_separation", 8)
+	slot_grid.add_theme_constant_override("v_separation", 8)
 	inventory_box.add_child(slot_grid)
+
 	inventory_slots.clear()
 	for index in range(INVENTORY_SLOT_CAPACITY):
 		var slot := Button.new()
-		slot.custom_minimum_size = Vector2(82, 66)
-		slot.add_theme_font_size_override("font_size", 12)
-		slot.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86))
-		slot.add_theme_stylebox_override("normal", _make_panel_style(Color(0.16, 0.13, 0.10, 1.0), Color(0.48, 0.39, 0.29), 5, 2))
-		slot.add_theme_stylebox_override("hover", _make_panel_style(Color(0.24, 0.20, 0.15, 1.0), Color(0.92, 0.72, 0.38), 5, 2))
+		slot.name = "InventorySlot_%02d" % index
+		slot.text = ""
+		slot.custom_minimum_size = Vector2(0, 68)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot.add_theme_font_size_override("font_size", 14)
+		slot.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
+		slot.add_theme_color_override("font_hover_color", Color.WHITE)
+		slot.add_theme_stylebox_override(
+			"normal",
+			_make_panel_style(Color(0.19, 0.16, 0.12, 1.0), Color(0.48, 0.40, 0.30), 5, 2)
+		)
+		slot.add_theme_stylebox_override(
+			"hover",
+			_make_panel_style(Color(0.27, 0.22, 0.16, 1.0), Color(0.96, 0.75, 0.39), 5, 2)
+		)
+		slot.add_theme_stylebox_override(
+			"pressed",
+			_make_panel_style(Color(0.31, 0.25, 0.17, 1.0), Color(1.0, 0.82, 0.48), 5, 3)
+		)
+		slot_grid.add_child(slot)
+		inventory_slots.append(slot)
+
+	var footer := Label.new()
+	footer.text = "Close the backpack to return to the world"
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", 12)
+	footer.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
+	inventory_box.add_child(footer)
+
+	_update_inventory_contents()
+
+_style(Color(0.24, 0.20, 0.15, 1.0), Color(0.92, 0.72, 0.38), 5, 2))
 		slot_grid.add_child(slot)
 		inventory_slots.append(slot)
 	_update_inventory_contents()
