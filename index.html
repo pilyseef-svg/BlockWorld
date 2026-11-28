@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>BlockWorld</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,Arial,sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8cc8f0;touch-action:none}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #000}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.panel{background:#101827c9;border:1px solid #ffffff35;border-radius:12px;padding:8px 11px;backdrop-filter:blur(5px);font-size:13px}
+#stats{line-height:1.6}#mode{font-weight:700;color:#b9d5ff}
+#actions{display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+button{border:1px solid #ffffff55;border-radius:10px;background:#263c5ddd;color:white;padding:10px 12px;font-weight:700;font-size:13px;touch-action: manipulation}
+button:active{background:#526fa8}#hint{position:absolute;top:78px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:#101827a8;padding:6px 9px;border-radius:8px}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:23px;font-weight:300}
+#bottom{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-end}
+#stick{width:116px;height:116px;border-radius:50%;background:#10182766;border:2px solid #ffffff77;pointer-events:auto;position:relative}
+#nub{width:44px;height:44px;border-radius:50%;background:#d9e8ffbb;position:absolute;left:34px;top:34px}
+#buttons{display:flex;gap:8px;pointer-events:auto;align-items:flex-end}
+.action{width:62px;height:62px;border-radius:50%;padding:4px;background:#172b4ddd}
+#jump{width:68px;height:68px;background:#315d9ddd}
+#bar{position:absolute;bottom:138px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}
+.slot{min-width:48px;height:45px;background:#101827c9;border:2px solid #ffffff55;border-radius:8px;display:grid;place-items:center;font-size:11px;padding:3px}
+.slot.selected{border-color:#ffe27a;background:#344a69}
+#toast{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);background:#101827dd;border-radius:10px;padding:10px 14px;opacity:0;transition:opacity .2s}
+@media(min-width:800px){#stick{width:130px;height:130px}#nub{left:40px;top:40px}#hint{top:82px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="top"><div class="panel" id="stats">❤️ <span id="health">20</span><br>🪵 <span id="wood">0</span> &nbsp; 🪨 <span id="stone">0</span><br><span id="mode">SURVIVAL</span></div>
+ <div id="actions"><button id="modeBtn">Creative mode</button><button id="craftBtn">Craft</button></div></div>
+ <div id="hint">Drag right side to look • Use the left pad to move</div><div id="cross">+</div>
+ <div id="bar"></div>
+ <div id="bottom"><div id="stick"><div id="nub"></div></div><div id="buttons"><button class="action" id="mine">⛏<br>Mine</button><button class="action" id="place">▣<br>Place</button><button class="action" id="jump">↑<br>Jump</button></div></div>
+ <div id="toast"></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8cc8f0);scene.fog=new THREE.Fog(0x8cc8f0,20,55);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2.2,7);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,2));const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(-8,15,8);scene.add(sun);
+const mats={grass:new THREE.MeshLambertMaterial({color:0x58a84b}),dirt:new THREE.MeshLambertMaterial({color:0x8b5a36}),stone:new THREE.MeshLambertMaterial({color:0x858b91}),wood:new THREE.MeshLambertMaterial({color:0x80512c}),leaves:new THREE.MeshLambertMaterial({color:0x2d873e}),plank:new THREE.MeshLambertMaterial({color:0xb9854d})};
+const geo=new THREE.BoxGeometry(1,1,1),blocks=new Map(),blockMeshes=[];const key=(x,y,z)=>x+','+y+','+z;
+function addBlock(x,y,z,type='grass'){const k=key(x,y,z);if(blocks.has(k))return;const m=new THREE.Mesh(geo,mats[type]||mats.dirt);m.position.set(x,y,z);m.userData={x,y,z,type};scene.add(m);blocks.set(k,m);blockMeshes.push(m)}
+function removeBlock(m){const d=m.userData;blocks.delete(key(d.x,d.y,d.z));scene.remove(m);const i=blockMeshes.indexOf(m);if(i>=0)blockMeshes.splice(i,1)}
+for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){addBlock(x,-1,z,'dirt');addBlock(x,0,z,'grass');if(Math.random()<.08&&Math.abs(x)+Math.abs(z)>5){for(let y=1;y<=3;y++)addBlock(x,y,z,'wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===4?1:0)<4)addBlock(x+dx,dy,z+dz,'leaves')}}
+const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
+let yaw=0,pitch=0,mode='survival',selected='dirt',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0},health=20;
+const ray=new THREE.Raycaster();ray.far=6;function target(){ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(blockMeshes,false)[0]||null}
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1400)}
+function refresh(){document.querySelector('#wood').textContent=inventory.wood;document.querySelector('#stone').textContent=inventory.stone;document.querySelector('#health').textContent=health;document.querySelector('#mode').textContent=mode.toUpperCase();const bar=document.querySelector('#bar');bar.innerHTML='';['dirt','grass','stone','wood','plank'].forEach(t=>{const e=document.createElement('div');e.className='slot'+(selected===t?' selected':'');e.textContent=t+' '+(mode==='creative'?'∞':inventory[t]||0);e.onclick=()=>{selected=t;refresh()};bar.append(e)})}
+refresh();
+document.querySelector('#modeBtn').onclick=()=>{mode=mode==='survival'?'creative':'survival';document.querySelector('#modeBtn').textContent=mode==='survival'?'Creative mode':'Survival mode';refresh();toast(mode==='creative'?'Unlimited blocks enabled':'Survival mode enabled')};
+document.querySelector('#mine').onclick=()=>{const hit=target();if(!hit){toast('Look at a block first');return}const m=hit.object,t=m.userData.type;if(mode==='survival'){if(t==='wood'||t==='leaves')inventory.wood++;else if(t==='stone')inventory.stone++;else inventory.dirt++}removeBlock(m);refresh()};
+document.querySelector('#place').onclick=()=>{const hit=target();if(!hit){toast('Aim at a block to place');return}if(mode==='survival'&&!(inventory[selected]>0)){toast('Not enough '+selected);return}const n=hit.face.normal,p=hit.object.position;const x=Math.round(p.x+n.x),y=Math.round(p.y+n.y),z=Math.round(p.z+n.z);if(y<0||y>12)return;addBlock(x,y,z,selected);if(mode==='survival')inventory[selected]--;refresh()};
+document.querySelector('#craftBtn').onclick=()=>{if(mode==='creative'){toast('Creative mode: blocks are unlimited');return}if(inventory.wood<2){toast('Need 2 wood to craft 4 planks');return}inventory.wood-=2;inventory.plank+=4;selected='plank';refresh();toast('Crafted 4 wooden planks')};
+document.querySelector('#jump').onclick=()=>{if(player.onGround){player.vy=6;player.onGround=false}};
+let moveX=0,moveZ=0;const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let stickId=null;
+function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),scale=Math.min(1,45/(len||1));moveX=dx/45*scale;moveZ=dy/45*scale;nub.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)'}
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e)});function stopStick(e){if(e.pointerId!==stickId)return;stickId=null;moveX=moveZ=0;nub.style.transform=''}stick.addEventListener('pointerup',stopStick);stick.addEventListener('pointercancel',stopStick);
+let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.38&&innerWidth<700)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.004;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.004))});function endLook(e){if(e.pointerId===lookId)lookId=null}renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const velocity=forward.multiplyScalar(-moveZ).add(right.multiplyScalar(moveX));if(velocity.length()>1)velocity.normalize();player.x+=velocity.x*5*dt;player.z+=velocity.z*5*dt;player.vy-=16*dt;player.y+=player.vy*dt;if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true}camera.position.set(player.x,player.y,player.z);renderer.render(scene,camera)}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
