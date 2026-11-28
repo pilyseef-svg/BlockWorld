@@ -32,7 +32,13 @@ func _create_materials() -> void:
 		Color(0.22, 0.52, 0.24),
 		Color(0.38, 0.27, 0.17),
 		Color(0.42, 0.44, 0.47),
-		Color(0.18, 0.36, 0.68)
+		Color(0.18, 0.36, 0.68),
+		Color(0.16, 0.17, 0.19), # Coal
+		Color(0.72, 0.36, 0.19), # Copper
+		Color(0.70, 0.58, 0.43), # Iron
+		Color(0.78, 0.68, 0.24), # Gold
+		Color(0.72, 0.77, 0.82), # Silver
+		Color(0.48, 0.70, 0.76)  # Tin
 	]:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
@@ -59,7 +65,7 @@ func _create_environment() -> void:
 	add_child(sun)
 
 func _generate_starter_terrain() -> void:
-	# First playable test area: a small grassy voxel island with a stone layer.
+	# A shallow underground layer gives the first ore deposits a real place to spawn.
 	for x in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
 		for z in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
 			var distance := Vector2(x, z).length()
@@ -67,15 +73,49 @@ func _generate_starter_terrain() -> void:
 				continue
 			var hill := int(round(sin(float(x) * 0.32) * 1.2 + cos(float(z) * 0.27) * 1.0))
 			var top_y := maxi(0, hill)
-			for y in range(-2, top_y + 1):
+			for y in range(-4, top_y + 1):
 				var material_index := 0 if y == top_y else (1 if y >= -1 else 2)
-				_add_block(Vector3(x, y, z), material_index)
+				var resource_name := ""
+				if y <= -2:
+					resource_name = _pick_ore_for_position(Vector3i(x, y, z))
+					if resource_name != "":
+						material_index = _ore_material_index(resource_name)
+				_add_block(Vector3(x, y, z), material_index, resource_name)
 
-func _add_block(block_position: Vector3, material_index: int) -> void:
+func _pick_ore_for_position(block_position: Vector3i) -> String:
+	# Deterministic placement: the same world coordinates always produce the same ore.
+	var roll := absi(hash(block_position)) % 10000
+	if roll < 25:
+		return "Coal"
+	if roll < 45:
+		return "Copper"
+	if roll < 65:
+		return "Iron"
+	if roll < 78:
+		return "Tin"
+	if roll < 90:
+		return "Silver"
+	if roll < 100:
+		return "Gold"
+	return ""
+
+func _ore_material_index(resource_name: String) -> int:
+	match resource_name:
+		"Coal": return 4
+		"Copper": return 5
+		"Iron": return 6
+		"Gold": return 7
+		"Silver": return 8
+		"Tin": return 9
+	return 2
+
+func _add_block(block_position: Vector3, material_index: int, resource_name: String = "") -> void:
 	var body := StaticBody3D.new()
 	body.position = block_position
 	body.set_meta("is_block", true)
 	body.set_meta("material_index", material_index)
+	if resource_name != "":
+		body.set_meta("resource_name", resource_name)
 
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -135,7 +175,9 @@ func _mine_target_block() -> void:
 	var block_position := collider.global_position
 	destroyed_block_positions.append(block_position)
 	var material_index := int(collider.get_meta("material_index", 0))
-	var resource_name := "Stone" if material_index == 2 else "Dirt"
+	var resource_name := str(collider.get_meta("resource_name", ""))
+	if resource_name == "":
+		resource_name = "Stone" if material_index == 2 else "Dirt"
 	_spawn_block_break_particles(block_position, material_index)
 	collider.queue_free()
 	_spawn_resource_drop(block_position + Vector3(0, 0.55, 0), resource_name)
@@ -212,7 +254,17 @@ func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void
 	mesh.size = Vector3(0.28, 0.28, 0.28)
 	mesh_instance.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.48, 0.34, 0.22) if resource_name == "Dirt" else Color(0.58, 0.61, 0.65)
+	var drop_colors := {
+		"Dirt": Color(0.48, 0.34, 0.22),
+		"Stone": Color(0.58, 0.61, 0.65),
+		"Coal": Color(0.16, 0.17, 0.19),
+		"Copper": Color(0.82, 0.39, 0.20),
+		"Iron": Color(0.76, 0.63, 0.48),
+		"Gold": Color(0.95, 0.78, 0.20),
+		"Silver": Color(0.78, 0.83, 0.90),
+		"Tin": Color(0.52, 0.76, 0.82)
+	}
+	material.albedo_color = drop_colors.get(resource_name, Color(0.58, 0.61, 0.65))
 	material.roughness = 0.9
 	mesh_instance.material_override = material
 	drop.add_child(mesh_instance)
