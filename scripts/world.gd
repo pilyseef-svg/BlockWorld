@@ -2,7 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const JOYSTICK_SCRIPT = preload("res://scripts/mobile_joystick.gd")
-const WORLD_RADIUS := 12
+const WORLD_RADIUS := 20
 const BLOCK_SIZE := 1.0
 
 var player: CharacterBody3D
@@ -13,6 +13,7 @@ const INVENTORY_SLOT_CAPACITY := 24
 const INVENTORY_STACK_SIZE := 99
 var inventory_panel: PanelContainer
 var inventory_contents_label: Label
+var inventory_slots: Array[Button] = []
 var resource_label: Label
 var status_label: Label
 var survival_label: Label
@@ -353,16 +354,22 @@ func _inventory_used_slots() -> int:
 	return used
 
 func _update_inventory_contents() -> void:
+	if inventory_slots.is_empty():
+		return
+	var ordered_items := ["Dirt", "Stone", "Coal", "Copper", "Iron", "Gold", "Silver", "Tin"]
+	var slot_index := 0
+	for item_name in ordered_items:
+		var amount := int(resource_counts.get(item_name, 0))
+		while amount > 0 and slot_index < inventory_slots.size():
+			var stack_amount := mini(amount, INVENTORY_STACK_SIZE)
+			inventory_slots[slot_index].text = "%s\n×%d" % [item_name.to_upper(), stack_amount]
+			amount -= stack_amount
+			slot_index += 1
+	while slot_index < inventory_slots.size():
+		inventory_slots[slot_index].text = ""
+		slot_index += 1
 	if inventory_contents_label:
-		var lines: Array[String] = []
-		for item_name in resource_counts.keys():
-			var amount := int(resource_counts[item_name])
-			if amount > 0:
-				lines.append("%s    x%d" % [str(item_name), amount])
-		if lines.is_empty():
-			lines.append("Your bag is empty")
-		lines.append("\\nSlots: %d / %d" % [_inventory_used_slots(), INVENTORY_SLOT_CAPACITY])
-		inventory_contents_label.text = "\\n".join(lines)
+		inventory_contents_label.text = "USED SLOTS  %d / %d" % [_inventory_used_slots(), INVENTORY_SLOT_CAPACITY]
 
 func _toggle_inventory() -> void:
 	if inventory_panel:
@@ -456,11 +463,13 @@ func _validate_player_spawn() -> void:
 	query.exclude = [player.get_rid()]
 	query.margin = 0.04
 	var overlaps := get_world_3d().direct_space_state.intersect_shape(query, 8)
-	if not overlaps.is_empty():
-		# The old saved position may now intersect terrain; return to a known clear spawn.
+	var outside_starter_world := Vector2(player.global_position.x, player.global_position.z).length() > float(WORLD_RADIUS - 3)
+	if not overlaps.is_empty() or outside_starter_world or player.global_position.y < -6.0:
 		player.global_position = Vector3(0, 3.4, 0)
 		player.velocity = Vector3.ZERO
-		_set_status("Spawn position corrected")
+		player.pitch = 0.0
+		player.camera.rotation.x = 0.0
+		_set_status("Safe spawn restored")
 
 func _save_game() -> void:
 	if player == null:
@@ -628,31 +637,54 @@ func _create_inventory_ui(layer: CanvasLayer) -> void:
 
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
-	inventory_panel.anchor_left = 1.0
-	inventory_panel.anchor_top = 0.0
-	inventory_panel.anchor_right = 1.0
-	inventory_panel.anchor_bottom = 0.0
-	inventory_panel.offset_left = -270
-	inventory_panel.offset_top = 78
-	inventory_panel.offset_right = -20
-	inventory_panel.offset_bottom = 258
+	inventory_panel.anchor_left = 0.5
+	inventory_panel.anchor_top = 0.5
+	inventory_panel.anchor_right = 0.5
+	inventory_panel.anchor_bottom = 0.5
+	inventory_panel.offset_left = -300
+	inventory_panel.offset_top = -225
+	inventory_panel.offset_right = 300
+	inventory_panel.offset_bottom = 225
 	inventory_panel.visible = false
-	inventory_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.018, 0.045, 0.075, 0.96), Color(0.10, 0.72, 0.88), 14, 2))
+	inventory_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.055, 0.045, 0.035, 0.98), Color(0.66, 0.49, 0.27), 12, 3))
 	layer.add_child(inventory_panel)
 
 	var inventory_box := VBoxContainer.new()
-	inventory_box.add_theme_constant_override("separation", 8)
+	inventory_box.add_theme_constant_override("separation", 12)
 	inventory_panel.add_child(inventory_box)
+	var header := HBoxContainer.new()
+	inventory_box.add_child(header)
 	var inventory_title := Label.new()
-	inventory_title.text = "BACKPACK  /  ITEMS"
-	inventory_title.add_theme_font_size_override("font_size", 15)
-	inventory_title.add_theme_color_override("font_color", Color(0.55, 0.91, 1.0))
-	inventory_box.add_child(inventory_title)
-
+	inventory_title.text = "BACKPACK"
+	inventory_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_title.add_theme_font_size_override("font_size", 22)
+	inventory_title.add_theme_color_override("font_color", Color(0.96, 0.83, 0.62))
+	header.add_child(inventory_title)
+	var close_button := Button.new()
+	close_button.text = "X"
+	close_button.custom_minimum_size = Vector2(44, 40)
+	_style_game_button(close_button, Color(0.82, 0.35, 0.25))
+	close_button.pressed.connect(_toggle_inventory)
+	header.add_child(close_button)
 	inventory_contents_label = Label.new()
-	inventory_contents_label.add_theme_font_size_override("font_size", 14)
-	inventory_contents_label.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0))
+	inventory_contents_label.add_theme_font_size_override("font_size", 13)
+	inventory_contents_label.add_theme_color_override("font_color", Color(0.83, 0.82, 0.76))
 	inventory_box.add_child(inventory_contents_label)
+	var slot_grid := GridContainer.new()
+	slot_grid.columns = 6
+	slot_grid.add_theme_constant_override("h_separation", 7)
+	slot_grid.add_theme_constant_override("v_separation", 7)
+	inventory_box.add_child(slot_grid)
+	inventory_slots.clear()
+	for index in range(INVENTORY_SLOT_CAPACITY):
+		var slot := Button.new()
+		slot.custom_minimum_size = Vector2(82, 66)
+		slot.add_theme_font_size_override("font_size", 12)
+		slot.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86))
+		slot.add_theme_stylebox_override("normal", _make_panel_style(Color(0.16, 0.13, 0.10, 1.0), Color(0.48, 0.39, 0.29), 5, 2))
+		slot.add_theme_stylebox_override("hover", _make_panel_style(Color(0.24, 0.20, 0.15, 1.0), Color(0.92, 0.72, 0.38), 5, 2))
+		slot_grid.add_child(slot)
+		inventory_slots.append(slot)
 	_update_inventory_contents()
 
 func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
