@@ -71,7 +71,11 @@ func _add_block(block_position: Vector3, material_index: int) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3.ONE * BLOCK_SIZE
 	mesh_instance.mesh = mesh
-	mesh_instance.material_override = block_materials[material_index]
+	# Each block gets its own material so mining damage is local to that block.
+	var block_material := block_materials[material_index].duplicate() as StandardMaterial3D
+	mesh_instance.material_override = block_material
+	body.set_meta("mining_hits", 0)
+	body.set_meta("base_color", block_material.albedo_color)
 	body.add_child(mesh_instance)
 
 	var collision := CollisionShape3D.new()
@@ -105,6 +109,17 @@ func _mine_target_block() -> void:
 	var collider := hit.get("collider") as Node
 	if collider == null or not collider.has_meta("is_block"):
 		_set_status("Aim at a block")
+		return
+	var mining_hits := int(collider.get_meta("mining_hits", 0)) + 1
+	collider.set_meta("mining_hits", mining_hits)
+	var mesh_instance := collider.get_node_or_null("MeshInstance3D") as MeshInstance3D
+	var block_material := mesh_instance.material_override as StandardMaterial3D if mesh_instance else null
+	var base_color: Color = collider.get_meta("base_color", Color.WHITE)
+	if block_material:
+		var damage_ratio := float(mining_hits) / 3.0
+		block_material.albedo_color = base_color.lerp(Color(0.18, 0.12, 0.10), damage_ratio * 0.72)
+	if mining_hits < 3:
+		_set_status("Mining... %d/3" % mining_hits)
 		return
 	var block_position := collider.global_position
 	var material_index := int(collider.get_meta("material_index", 0))
