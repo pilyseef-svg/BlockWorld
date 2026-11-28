@@ -90,6 +90,14 @@ for(let i=0;i<11;i++){const group=new THREE.Group();const cx=(i-5)*8,cz=-19-(i%3
 const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
 let yaw=0,pitch=0,mode='survival',selected='dirt',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0},health=20;
 const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.set(camera.position,camera.getWorldDirection(new THREE.Vector3()).normalize());ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
+function canMoveTo(nx,nz){
+  const radius=.29;
+  const minX=Math.floor(nx-radius-.5),maxX=Math.floor(nx+radius+.5),minZ=Math.floor(nz-radius-.5),maxZ=Math.floor(nz+radius+.5);
+  for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=1;by<=2;by++){
+    if(blocks.has(key(bx,by,bz))&&Math.abs(nx-bx)<.79&&Math.abs(nz-bz)<.79)return false;
+  }
+  return true;
+}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1400)}
 function refresh(){document.querySelector('#wood').textContent=inventory.wood;document.querySelector('#stone').textContent=inventory.stone;document.querySelector('#health').textContent=health;document.querySelector('#mode').textContent=mode.toUpperCase();const bar=document.querySelector('#bar');bar.innerHTML='';['dirt','grass','stone','wood','plank'].forEach(t=>{const e=document.createElement('div');e.className='slot'+(selected===t?' selected':'');e.textContent=t+' '+(mode==='creative'?'∞':inventory[t]||0);e.onclick=()=>{selected=t;refresh()};bar.append(e)})}
 refresh();
@@ -116,14 +124,7 @@ const aimBox=new THREE.BoxHelper(new THREE.Mesh(geo,new THREE.MeshBasicMaterial(
 const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);const pos=waterGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,Math.sin(clock.elapsedTime*1.3+x*1.7+z)*.018)}pos.needsUpdate=true;waterGeo.computeVertexNormals();camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
 const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const velocity=forward.multiplyScalar(-moveZ).add(right.multiplyScalar(moveX));if(velocity.length()>1)velocity.normalize();ensureChunks(player.x,player.z);
 const stepX=velocity.x*5*dt,stepZ=velocity.z*5*dt;
-function canMoveTo(nx,nz){
-  const radius=.29;
-  const minX=Math.floor(nx-radius),maxX=Math.floor(nx+radius),minZ=Math.floor(nz-radius),maxZ=Math.floor(nz+radius);
-  for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=1;by<=2;by++){
-    if(blocks.has(key(bx,by,bz))&&Math.abs(nx-bx)<.79&&Math.abs(nz-bz)<.79)return false;
-  }
-  return true;
-}
+
 if(canMoveTo(player.x+stepX,player.z))player.x+=stepX;
 if(canMoveTo(player.x,player.z+stepZ))player.z+=stepZ;
 ensureChunks(player.x,player.z);
