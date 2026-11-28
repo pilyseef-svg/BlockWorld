@@ -118,6 +118,7 @@ func _mine_target_block() -> void:
 	if block_material:
 		var damage_ratio := float(mining_hits) / 3.0
 		block_material.albedo_color = base_color.lerp(Color(0.18, 0.12, 0.10), damage_ratio * 0.72)
+	_update_block_cracks(collider, mining_hits)
 	if mining_hits < 3:
 		_set_status("Mining... %d/3" % mining_hits)
 		return
@@ -127,6 +128,64 @@ func _mine_target_block() -> void:
 	collider.queue_free()
 	_spawn_resource_drop(block_position + Vector3(0, 0.55, 0), resource_name)
 	_set_status(resource_name + " block broken — collect the drop")
+
+func _update_block_cracks(block: Node, stage: int) -> void:
+	var overlay := block.get_node_or_null("CrackOverlay") as MeshInstance3D
+	if overlay == null:
+		overlay = MeshInstance3D.new()
+		overlay.name = "CrackOverlay"
+		var overlay_mesh := BoxMesh.new()
+		overlay_mesh.size = Vector3.ONE * (BLOCK_SIZE + 0.018)
+		overlay.mesh = overlay_mesh
+		var crack_material := StandardMaterial3D.new()
+		crack_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		crack_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		crack_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		crack_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		overlay.material_override = crack_material
+		block.add_child(overlay)
+	var material := overlay.material_override as StandardMaterial3D
+	material.albedo_texture = _create_crack_texture(mini(stage, 2))
+
+func _create_crack_texture(stage: int) -> Texture2D:
+	var crack_image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	crack_image.fill(Color(1, 1, 1, 0))
+	_draw_crack_segment(crack_image, Vector2i(32, 32), Vector2i(22, 20))
+	_draw_crack_segment(crack_image, Vector2i(22, 20), Vector2i(27, 9))
+	_draw_crack_segment(crack_image, Vector2i(32, 32), Vector2i(43, 23))
+	_draw_crack_segment(crack_image, Vector2i(43, 23), Vector2i(49, 12))
+	if stage >= 2:
+		_draw_crack_segment(crack_image, Vector2i(22, 20), Vector2i(11, 16))
+		_draw_crack_segment(crack_image, Vector2i(32, 32), Vector2i(29, 46))
+		_draw_crack_segment(crack_image, Vector2i(29, 46), Vector2i(19, 54))
+		_draw_crack_segment(crack_image, Vector2i(43, 23), Vector2i(53, 34))
+		_draw_crack_segment(crack_image, Vector2i(32, 32), Vector2i(47, 48))
+	return ImageTexture.create_from_image(crack_image)
+
+func _draw_crack_segment(image: Image, start: Vector2i, finish: Vector2i) -> void:
+	var x := start.x
+	var y := start.y
+	var dx := absi(finish.x - start.x)
+	var sx := 1 if start.x < finish.x else -1
+	var dy := -absi(finish.y - start.y)
+	var sy := 1 if start.y < finish.y else -1
+	var error := dx + dy
+	while true:
+		for offset_x in range(-1, 2):
+			for offset_y in range(-1, 2):
+				var pixel_x := x + offset_x
+				var pixel_y := y + offset_y
+				if pixel_x >= 0 and pixel_x < 64 and pixel_y >= 0 and pixel_y < 64:
+					image.set_pixel(pixel_x, pixel_y, Color(0.06, 0.045, 0.035, 0.96))
+		if x == finish.x and y == finish.y:
+			break
+		var doubled_error := 2 * error
+		if doubled_error >= dy:
+			error += dy
+			x += sx
+		if doubled_error <= dx:
+			error += dx
+			y += sy
 
 func _spawn_resource_drop(drop_position: Vector3, resource_name: String) -> void:
 	var drop := Area3D.new()
