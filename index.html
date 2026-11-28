@@ -45,9 +45,11 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.f
 const camera=new THREE.PerspectiveCamera(82,innerWidth/innerHeight,.1,320);camera.position.set(0,2.2,7);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,1.65));const sun=new THREE.DirectionalLight(0xfff2d6,2.8);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
-function voxelTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,64,64);let s=seed;for(let i=0;i<260;i++){s=(s*1664525+1013904223)>>>0;const x=s%64;s=(s*1664525+1013904223)>>>0;const y=s%64;const w=1+(s%5);ctx.globalAlpha=.12+(s%35)/100;ctx.fillStyle=accent;ctx.fillRect(x,y,w,w)}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+function voxelTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);let s=seed;for(let i=0;i<54;i++){s=(s*1664525+1013904223)>>>0;const x=s%16;s=(s*1664525+1013904223)>>>0;const y=s%16;ctx.globalAlpha=.25+(s%55)/100;ctx.fillStyle=accent;ctx.fillRect(x,y,1+(s%2),1+(s%2))}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.generateMipmaps=true;return t}
+function oreTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);let s=seed;for(let i=0;i<13;i++){s=(s*1664525+1013904223)>>>0;const x=2+s%12;s=(s*1664525+1013904223)>>>0;const y=2+s%12;ctx.fillStyle=accent;ctx.fillRect(x,y,2,2);if(i%3===0)ctx.fillRect(Math.max(0,x-1),y+2,1,2)}ctx.globalAlpha=.35;ctx.fillStyle='#ffffff';ctx.fillRect(2,2,1,1);ctx.fillRect(12,11,1,1);ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;return t}
+function oreMat(base,accent,seed){return new THREE.MeshStandardMaterial({map:oreTexture(base,accent,seed),roughness:.86,metalness:.08})}
 const grassSideCanvas=document.createElement('canvas');grassSideCanvas.width=grassSideCanvas.height=64;const gs=grassSideCanvas.getContext('2d');gs.fillStyle='#80502f';gs.fillRect(0,0,64,64);gs.fillStyle='#579b3d';gs.fillRect(0,0,64,11);let grassSeed=91;for(let i=0;i<210;i++){grassSeed=(grassSeed*1664525+1013904223)>>>0;gs.globalAlpha=.12+(grassSeed%35)/100;gs.fillStyle=i%2?'#c18a52':'#b6dc70';gs.fillRect(grassSeed%64,(grassSeed>>>8)%64,1+(grassSeed%4),1+(grassSeed%3))}gs.globalAlpha=1;const grassSideTex=new THREE.CanvasTexture(grassSideCanvas);grassSideTex.colorSpace=THREE.SRGBColorSpace;grassSideTex.magFilter=THREE.LinearFilter;grassSideTex.minFilter=THREE.LinearMipmapLinearFilter;grassSideTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-const mats={grass:new THREE.MeshStandardMaterial({map:voxelTexture('#579b3d','#b6dc70',11),roughness:1}),grassSide:new THREE.MeshStandardMaterial({map:grassSideTex,roughness:1}),dirt:new THREE.MeshStandardMaterial({map:voxelTexture('#80502f','#c18a52',22),roughness:1}),stone:new THREE.MeshStandardMaterial({map:voxelTexture('#777f88','#d0d5d9',33),roughness:.95}),wood:new THREE.MeshStandardMaterial({map:voxelTexture('#704326','#d49a58',44),roughness:1}),leaves:new THREE.MeshStandardMaterial({map:voxelTexture('#26753a','#8dc75a',55),roughness:1}),plank:new THREE.MeshStandardMaterial({map:voxelTexture('#b17a43','#f0c27a',66),roughness:1}),coal:new THREE.MeshStandardMaterial({map:voxelTexture('#45484d','#17191c',71),roughness:1}),copper:new THREE.MeshStandardMaterial({map:voxelTexture('#a65d36','#e4a06b',72),roughness:1}),iron:new THREE.MeshStandardMaterial({map:voxelTexture('#9ca6ad','#e2d6c5',73),roughness:1}),gold:new THREE.MeshStandardMaterial({map:voxelTexture('#b58a24','#ffe36a',74),roughness:.8}),diamond:new THREE.MeshStandardMaterial({map:voxelTexture('#188f9c','#a1ffff',75),roughness:.65}),sand:new THREE.MeshStandardMaterial({map:voxelTexture('#c8b47c','#efe0a5',76),roughness:1}),gravel:new THREE.MeshStandardMaterial({map:voxelTexture('#77716a','#b8b0a5',77),roughness:1}),clay:new THREE.MeshStandardMaterial({map:voxelTexture('#986d62','#c79a8d',78),roughness:1})};
+const mats={grass:new THREE.MeshStandardMaterial({map:voxelTexture('#579b3d','#b6dc70',11),roughness:1}),grassSide:new THREE.MeshStandardMaterial({map:grassSideTex,roughness:1}),dirt:new THREE.MeshStandardMaterial({map:voxelTexture('#80502f','#c18a52',22),roughness:1}),stone:new THREE.MeshStandardMaterial({map:voxelTexture('#777f88','#d0d5d9',33),roughness:.95}),wood:new THREE.MeshStandardMaterial({map:voxelTexture('#704326','#d49a58',44),roughness:1}),leaves:new THREE.MeshStandardMaterial({map:voxelTexture('#26753a','#8dc75a',55),roughness:1}),plank:new THREE.MeshStandardMaterial({map:voxelTexture('#b17a43','#f0c27a',66),roughness:1}),coal:oreMat('#55575b','#17191c',71),copper:oreMat('#79513e','#e18a55',72),iron:oreMat('#777f87','#e4ddd0',73),gold:oreMat('#756022','#ffdf45',74),diamond:oreMat('#285d69','#8dffff',75),emerald:oreMat('#174f35','#43f58b',79),lapis:oreMat('#172d68','#397dff',80),redstone:oreMat('#522326','#ff3535',81),amethyst:oreMat('#43235f','#d18cff',82),obsidian:oreMat('#171329','#7055a8',83),sand:new THREE.MeshStandardMaterial({map:voxelTexture('#c8b47c','#efe0a5',76),roughness:1}),gravel:new THREE.MeshStandardMaterial({map:voxelTexture('#77716a','#b8b0a5',77),roughness:1}),clay:new THREE.MeshStandardMaterial({map:voxelTexture('#986d62','#c79a8d',78),roughness:1})};
 const geo=new THREE.BoxGeometry(1,1,1),blocks=new Map(),blockMeshes=[];const key=(x,y,z)=>x+','+y+','+z;
 function addBlock(x,y,z,type='grass'){const k=key(x,y,z);if(blocks.has(k))return;const material=type==='grass'?[mats.grassSide,mats.grassSide,mats.grass,mats.dirt,mats.grassSide,mats.grassSide]:(mats[type]||mats.dirt);const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.userData={x,y,z,type};m.castShadow=y>0;m.receiveShadow=true;scene.add(m);blocks.set(k,m);blockMeshes.push(m)}
 function removeBlock(m){const d=m.userData;blocks.delete(key(d.x,d.y,d.z));scene.remove(m);const i=blockMeshes.indexOf(m);if(i>=0)blockMeshes.splice(i,1)}
@@ -66,13 +68,18 @@ function ensureChunks(px,pz){
       const surface=groundRoll>.94?'sand':groundRoll>.89?'gravel':groundRoll>.85?'clay':'grass';
       addBlock(x,0,z,surface);
       addBlock(x,-1,z,groundRoll>.91?'clay':'dirt');
-      for(let depth=2;depth<=4;depth++){
+      for(let depth=2;depth<=7;depth++){
         let ore='stone',roll=worldHash(x+depth*31,z-depth*17);
         if(depth===2&&roll>.91)ore='coal';
         else if(depth===2&&roll>.86)ore='copper';
         else if(depth===3&&roll>.94)ore='iron';
-        else if(depth===4&&roll>.991)ore='diamond';
+        else if(depth===3&&roll>.986)ore='lapis';
         else if(depth===4&&roll>.975)ore='gold';
+        else if(depth===4&&roll>.991)ore='diamond';
+        else if(depth===4&&roll>.962)ore='redstone';
+        else if(depth===5&&roll>.991)ore='emerald';
+        else if(depth===5&&roll>.982)ore='amethyst';
+        else if(depth===6&&roll>.994)ore='obsidian';
         addBlock(x,-depth,z,ore);
       }
       if(x%4===0&&z%4===0&&worldHash(x,z)>.76&&Math.hypot(x-px,z-pz)>7&&!(x>=-9&&x<=-3&&z>=-3&&z<=3)){
@@ -101,7 +108,7 @@ const cloudMat=new THREE.MeshLambertMaterial({color:0xf5f8ff,transparent:true,op
 for(let i=0;i<11;i++){const group=new THREE.Group();const cx=(i-5)*8,cz=-19-(i%3)*9,cy=10+(i%4)*1.2;for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.BoxGeometry(2.8+(j%2),.8+(j%3)*.25,1.8),cloudMat);puff.position.set((j-2)*1.25,(j%2)*.35,(j%3)*.35);group.add(puff)}group.position.set(cx,cy,cz);scene.add(group)}
 
 const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
-let yaw=0,pitch=0,mode='survival',selected='dirt',pickaxe='hand',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0,coal:0,copper:0,iron:0,gold:0,diamond:0,sand:0,gravel:0,clay:0},health=20;
+let yaw=0,pitch=0,mode='survival',selected='dirt',pickaxe='hand',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0,coal:0,copper:0,iron:0,gold:0,diamond:0,emerald:0,lapis:0,redstone:0,amethyst:0,obsidian:0,sand:0,gravel:0,clay:0},health=20;
 const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
 function canMoveTo(nx,nz){
   const radius=.29;
@@ -126,14 +133,14 @@ function mineTarget(){
  const hit=target();if(!hit){toast('وجّه علامة + إلى بلوكة قريبة');return}
  const m=hit.object,t=m.userData.type,k=key(m.userData.x,m.userData.y,m.userData.z);
  if(miningKey!==k){miningKey=k;miningHits=0}
- const hardness={grass:2,dirt:2,sand:2,gravel:3,clay:3,leaves:2,wood:4,plank:4,stone:6,coal:5,copper:6,iron:7,gold:8,diamond:9};
- const requiredTool={stone:'wood',coal:'wood',copper:'wood',iron:'stone',gold:'iron',diamond:'iron'};
+ const hardness={grass:2,dirt:2,sand:2,gravel:3,clay:3,leaves:2,wood:4,plank:4,stone:6,coal:5,copper:6,iron:7,gold:8,diamond:9,lapis:7,redstone:8,emerald:10,amethyst:8,obsidian:14};
+ const requiredTool={stone:'wood',coal:'wood',copper:'wood',lapis:'wood',iron:'stone',redstone:'stone',gold:'iron',diamond:'iron',emerald:'iron',amethyst:'stone',obsidian:'iron'};
  const rank={hand:0,wood:1,stone:2,iron:3};
  const need=requiredTool[t];if(need&&rank[pickaxe]<rank[need]){toast('You need a '+need+' pickaxe');return}
  const power=pickaxe==='hand'?1:pickaxe==='wood'?2:pickaxe==='stone'?3:4;
  miningHits+=power;const needed=hardness[t]||3;
  if(miningHits<needed){toast('Mining: '+miningHits+'/'+needed);return}
- if(mode==='survival'){const drops={grass:'dirt',dirt:'dirt',sand:'sand',gravel:'gravel',clay:'clay',leaves:'wood',wood:'wood',plank:'plank',stone:'stone',coal:'coal',copper:'copper',iron:'iron',gold:'gold',diamond:'diamond'};const drop=drops[t]||'stone';inventory[drop]=(inventory[drop]||0)+1}
+ if(mode==='survival'){const drops={grass:'dirt',dirt:'dirt',sand:'sand',gravel:'gravel',clay:'clay',leaves:'wood',wood:'wood',plank:'plank',stone:'stone',coal:'coal',copper:'copper',iron:'iron',gold:'gold',diamond:'diamond',emerald:'emerald',lapis:'lapis',redstone:'redstone',amethyst:'amethyst',obsidian:'obsidian'};const drop=drops[t]||'stone';inventory[drop]=(inventory[drop]||0)+1}
  removeBlock(m);miningKey='';miningHits=0;refresh();toast('Collected '+t)
 }
 document.querySelector('#mine').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();mineTarget()});
