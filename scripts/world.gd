@@ -14,6 +14,9 @@ var inventory_contents_label: Label
 var resource_label: Label
 var status_label: Label
 var survival_label: Label
+var autosave_elapsed := 0.0
+const AUTOSAVE_INTERVAL := 15.0
+const SAVE_PATH := "user://blockworld_save.cfg"
 
 func _ready() -> void:
 	_create_materials()
@@ -21,6 +24,7 @@ func _ready() -> void:
 	_generate_starter_terrain()
 	_create_player()
 	_create_hud()
+	_load_game()
 
 func _create_materials() -> void:
 	for color in [
@@ -226,6 +230,7 @@ func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) ->
 		return
 	resource_counts[resource_name] = current_count + 1
 	drop.queue_free()
+	_save_game()
 	_update_resource_label()
 	_update_inventory_contents()
 	_set_status("Collected " + resource_name + "!")
@@ -259,7 +264,11 @@ func _set_status(message: String) -> void:
 	if status_label:
 		status_label.text = message
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	autosave_elapsed += delta
+	if autosave_elapsed >= AUTOSAVE_INTERVAL:
+		autosave_elapsed = 0.0
+		_save_game()
 	if survival_label and player:
 		survival_label.text = "HP %d   HUNGER %d   THIRST %d   FATIGUE %d" % [
 			roundi(player.health),
@@ -267,6 +276,45 @@ func _process(_delta: float) -> void:
 			roundi(player.thirst),
 			roundi(player.fatigue)
 		]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+func _load_game() -> void:
+	var save_data := ConfigFile.new()
+	var load_error := save_data.load(SAVE_PATH)
+	if load_error != OK:
+		return
+	resource_counts["Dirt"] = maxi(0, int(save_data.get_value("inventory", "Dirt", 0)))
+	resource_counts["Stone"] = maxi(0, int(save_data.get_value("inventory", "Stone", 0)))
+	if player:
+		player.health = clampf(float(save_data.get_value("player", "health", 100.0)), 0.0, 100.0)
+		player.hunger = clampf(float(save_data.get_value("player", "hunger", 100.0)), 0.0, 100.0)
+		player.thirst = clampf(float(save_data.get_value("player", "thirst", 100.0)), 0.0, 100.0)
+		player.fatigue = clampf(float(save_data.get_value("player", "fatigue", 0.0)), 0.0, 100.0)
+		var saved_position: Variant = save_data.get_value("player", "position", player.position)
+		if saved_position is Vector3:
+			player.position = saved_position
+	_update_resource_label()
+	_update_inventory_contents()
+	_set_status("Saved progress loaded")
+
+func _save_game() -> void:
+	if player == null:
+		return
+	var save_data := ConfigFile.new()
+	save_data.set_value("inventory", "Dirt", int(resource_counts["Dirt"]))
+	save_data.set_value("inventory", "Stone", int(resource_counts["Stone"]))
+	save_data.set_value("player", "health", player.health)
+	save_data.set_value("player", "hunger", player.hunger)
+	save_data.set_value("player", "thirst", player.thirst)
+	save_data.set_value("player", "fatigue", player.fatigue)
+	save_data.set_value("player", "position", player.position)
+	var save_error := save_data.save(SAVE_PATH)
+	if save_error != OK:
+		_set_status("Save failed — progress may not be stored")
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
