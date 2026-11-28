@@ -41,10 +41,15 @@ button:active{background:#526fa8}#hint{position:absolute;top:78px;left:50%;trans
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.fog=new THREE.Fog(0x91c9ee,115,285);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ee);scene.fog=new THREE.FogExp2(0x9abbd0,.0027);
+const skyGeo=new THREE.SphereGeometry(290,32,18);
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:`varying vec3 vWorld;void main(){vec4 w=modelMatrix*vec4(position,1.0);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`varying vec3 vWorld;void main(){float h=normalize(vWorld).y;vec3 horizon=vec3(.77,.83,.84);vec3 zenith=vec3(.12,.27,.43);float t=smoothstep(-.08,.72,h);vec3 col=mix(horizon,zenith,t);float glow=exp(-pow((h-.025)*8.0,2.0));col+=vec3(.22,.13,.075)*glow;gl_FragColor=vec4(col,1.0);}`});
+const sky=new THREE.Mesh(skyGeo,skyMat);sky.frustumCulled=false;scene.add(sky);
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(3.2,24,16),new THREE.MeshBasicMaterial({color:0xffe2ad}));sunDisc.position.set(-95,105,-145);scene.add(sunDisc);
+const sunHalo=new THREE.Mesh(new THREE.SphereGeometry(6,24,16),new THREE.MeshBasicMaterial({color:0xffd6a0,transparent:true,opacity:.13,depthWrite:false}));sunHalo.position.copy(sunDisc.position);scene.add(sunHalo);
 const camera=new THREE.PerspectiveCamera(82,innerWidth/innerHeight,.1,320);camera.position.set(0,2.2,7);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.85));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9efff,0x64734d,1.65));const sun=new THREE.DirectionalLight(0xfff2d6,2.8);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3;sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9eaff,0x53604a,1.9));scene.add(new THREE.AmbientLight(0x91a9c4,.22));const sun=new THREE.DirectionalLight(0xffe3bf,3.15);sun.position.set(-8,18,10);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.radius=4;sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.camera.left=-24;sun.shadow.camera.right=24;sun.shadow.camera.top=24;sun.shadow.camera.bottom=-24;scene.add(sun);
 function voxelTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);let s=seed;for(let i=0;i<54;i++){s=(s*1664525+1013904223)>>>0;const x=s%16;s=(s*1664525+1013904223)>>>0;const y=s%16;ctx.globalAlpha=.25+(s%55)/100;ctx.fillStyle=accent;ctx.fillRect(x,y,1+(s%2),1+(s%2))}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.generateMipmaps=true;return t}
 function oreTexture(base,accent,seed){const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);let s=seed;for(let i=0;i<13;i++){s=(s*1664525+1013904223)>>>0;const x=2+s%12;s=(s*1664525+1013904223)>>>0;const y=2+s%12;ctx.fillStyle=accent;ctx.fillRect(x,y,2,2);if(i%3===0)ctx.fillRect(Math.max(0,x-1),y+2,1,2)}ctx.globalAlpha=.35;ctx.fillStyle='#ffffff';ctx.fillRect(2,2,1,1);ctx.fillRect(12,11,1,1);ctx.globalAlpha=1;const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;return t}
 function oreMat(base,accent,seed){return new THREE.MeshStandardMaterial({map:oreTexture(base,accent,seed),roughness:.86,metalness:.08})}
@@ -97,7 +102,7 @@ ensureChunks(0,6);
 const sandMat=new THREE.MeshStandardMaterial({color:0xc8b47c,roughness:1});
 for(let x=-8;x<=-4;x++)for(let z=-2;z<=2;z++){const g=blocks.get(key(x,0,z));if(g){removeBlock(g);const sand=new THREE.Mesh(geo,sandMat);sand.position.set(x,0,z);sand.receiveShadow=true;scene.add(sand)}}
 const waterGeo=new THREE.PlaneGeometry(4.7,4.7,24,24);waterGeo.rotateX(-Math.PI/2);
-const waterMat=new THREE.MeshPhysicalMaterial({color:0x48b9d1,roughness:.22,metalness:.08,transparent:true,opacity:.78,clearcoat:1,clearcoatRoughness:.12});
+const waterMat=new THREE.MeshPhysicalMaterial({color:0x278fae,roughness:.16,metalness:.12,transparent:true,opacity:.82,clearcoat:1,clearcoatRoughness:.08,reflectivity:.8});
 const pond=new THREE.Mesh(waterGeo,waterMat);pond.position.set(-6,.53,0);scene.add(pond);
 const pondEdges=new THREE.Mesh(new THREE.BoxGeometry(5.2,.08,5.2),new THREE.MeshStandardMaterial({color:0xb8a16a,roughness:1}));pondEdges.position.set(-6,.45,0);scene.add(pondEdges);
 // Procedural ocean: each northern chunk receives a broad animated sea surface.
@@ -115,7 +120,7 @@ const cloudMat=new THREE.MeshLambertMaterial({color:0xf5f8ff,transparent:true,op
 for(let i=0;i<11;i++){const group=new THREE.Group();const cx=(i-5)*8,cz=-19-(i%3)*9,cy=10+(i%4)*1.2;for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.BoxGeometry(2.8+(j%2),.8+(j%3)*.25,1.8),cloudMat);puff.position.set((j-2)*1.25,(j%2)*.35,(j%3)*.35);group.add(puff)}group.position.set(cx,cy,cz);scene.add(group)}
 
 const player={x:0,z:6,y:1.7,vy:0,onGround:false};camera.position.set(player.x,player.y,player.z);
-let yaw=0,pitch=0,mode='survival',selected='dirt',pickaxe='hand',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0,coal:0,copper:0,iron:0,gold:0,diamond:0,emerald:0,lapis:0,redstone:0,amethyst:0,obsidian:0,sand:0,gravel:0,clay:0},health=20;
+let yaw=0,pitch=-0.13,mode='survival',selected='dirt',pickaxe='hand',inventory={wood:0,stone:0,dirt:12,grass:0,plank:0,coal:0,copper:0,iron:0,gold:0,diamond:0,emerald:0,lapis:0,redstone:0,amethyst:0,obsidian:0,sand:0,gravel:0,clay:0},health=20;
 const ray=new THREE.Raycaster();ray.far=8;function target(){camera.updateMatrixWorld(true);ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=8;return ray.intersectObjects(blockMeshes,false)[0]||null}
 function canMoveTo(nx,nz){
   const radius=.29;
