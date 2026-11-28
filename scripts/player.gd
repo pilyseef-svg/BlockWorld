@@ -5,10 +5,14 @@ const JUMP_VELOCITY := 5.5
 const LOOK_SENSITIVITY := 0.0025
 const GRAVITY := 18.0
 
-var look_enabled := false
 var pitch := 0.0
-
 var camera: Camera3D
+
+var touch_forward := false
+var touch_backward := false
+var touch_left := false
+var touch_right := false
+var touch_jump_requested := false
 
 func _ready() -> void:
 	name = "Player"
@@ -27,10 +31,22 @@ func _ready() -> void:
 	camera.current = true
 	add_child(camera)
 
-	# Touch devices can look around by dragging on the right half of the screen.
-	look_enabled = not OS.has_feature("mobile")
 	if not OS.has_feature("mobile"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func set_touch_direction(direction: String, pressed: bool) -> void:
+	match direction:
+		"forward":
+			touch_forward = pressed
+		"backward":
+			touch_backward = pressed
+		"left":
+			touch_left = pressed
+		"right":
+			touch_right = pressed
+
+func request_touch_jump() -> void:
+	touch_jump_requested = true
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -49,20 +65,21 @@ func _rotate_look(delta: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	else:
-		if Input.is_key_pressed(KEY_SPACE):
-			velocity.y = JUMP_VELOCITY
+	elif Input.is_key_pressed(KEY_SPACE) or touch_jump_requested:
+		velocity.y = JUMP_VELOCITY
+	touch_jump_requested = false
 
 	var input_dir := Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or touch_forward:
 		input_dir.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or touch_backward:
 		input_dir.y += 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or touch_left:
 		input_dir.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or touch_right:
 		input_dir.x += 1.0
 
+	input_dir = input_dir.normalized()
 	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	if direction.length() > 0.0:
 		velocity.x = direction.x * WALK_SPEED
