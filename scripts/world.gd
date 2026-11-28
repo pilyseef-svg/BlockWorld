@@ -381,7 +381,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(drop) and drop is Area3D:
 			var rest_y := float(drop.get_meta("rest_y", drop.position.y))
 			var phase := float(drop.get_meta("bob_phase", 0.0))
-		drop.position.y = rest_y + sin(animation_time * 2.2 + phase) * 0.075
+			drop.position.y = rest_y + sin(animation_time * 2.2 + phase) * 0.075
 			drop.rotate_y(delta * 1.35)
 	if survival_label and player:
 		survival_label.text = "HP %d   HUNGER %d   THIRST %d   FATIGUE %d" % [
