@@ -172,7 +172,7 @@ func _mine_target_block() -> void:
 	if mining_hits < 3:
 		_set_status("Mining... %d/3" % mining_hits)
 		return
-	var block_position := collider.global_position
+	var block_position: Vector3 = collider.global_position
 	destroyed_block_positions.append(block_position)
 	var material_index := int(collider.get_meta("material_index", 0))
 	var resource_name := str(collider.get_meta("resource_name", ""))
