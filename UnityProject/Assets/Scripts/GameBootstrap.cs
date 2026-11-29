@@ -73,14 +73,16 @@ public static class GameBootstrap
         controller.height = 1.8f;
         controller.radius = 0.32f;
         controller.center = new Vector3(0f, 0.9f, 0f);
-        player.AddComponent<MobilePlayerController>();
-
         var cameraObject = new GameObject("Player Camera");
         cameraObject.transform.SetParent(player.transform);
         cameraObject.transform.localPosition = new Vector3(0f, 1.55f, 0f);
         cameraObject.tag = "MainCamera";
         cameraObject.AddComponent<Camera>();
         cameraObject.AddComponent<AudioListener>();
+
+        // Add the controller only after its child camera exists, because Awake
+        // immediately looks up that camera.
+        player.AddComponent<MobilePlayerController>();
     }
 
     private static Material MakeMaterial(Color color)
