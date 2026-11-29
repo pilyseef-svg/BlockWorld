@@ -9,9 +9,12 @@ var player: CharacterBody3D
 var block_materials: Array[StandardMaterial3D] = []
 var resource_counts := {"Dirt": 0, "Stone": 0}
 var destroyed_block_positions: Array[Vector3] = []
-const INVENTORY_SLOT_CAPACITY := 24
 const INVENTORY_STACK_SIZE := 99
 var inventory_panel: PanelContainer
+var inventory_slot_grid: GridContainer
+var inventory_title_label: Label
+var inventory_subtitle_label: Label
+var backpack_owned := false
 var inventory_contents_label: Label
 var inventory_slots: Array[Button] = []
 var resource_label: Label
@@ -325,7 +328,7 @@ func _on_drop_body_entered(body: Node3D, resource_name: String, drop: Area3D) ->
 	if body != player:
 		return
 	var current_count := int(resource_counts.get(resource_name, 0))
-	if current_count % INVENTORY_STACK_SIZE == 0 and _inventory_used_slots() >= INVENTORY_SLOT_CAPACITY:
+	if current_count % INVENTORY_STACK_SIZE == 0 and _inventory_used_slots() >= _inventory_capacity():
 		_set_status("Inventory is full! Make room first")
 		return
 	resource_counts[resource_name] = current_count + 1
@@ -369,7 +372,7 @@ func _update_inventory_contents() -> void:
 		inventory_slots[slot_index].text = ""
 		slot_index += 1
 	if inventory_contents_label:
-		inventory_contents_label.text = "USED SLOTS  %d / %d" % [_inventory_used_slots(), INVENTORY_SLOT_CAPACITY]
+		inventory_contents_label.text = "SLOTS  %d / %d" % [_inventory_used_slots(), _inventory_capacity()]
 
 func _toggle_inventory() -> void:
 	if inventory_panel == null:
@@ -416,6 +419,7 @@ func _load_game() -> void:
 	var save_data := ConfigFile.new()
 	if save_data.load(SAVE_PATH) != OK:
 		return
+	backpack_owned = bool(save_data.get_value("inventory", "backpack_owned", false))
 	var saved_inventory: Variant = save_data.get_value("inventory", "items", resource_counts)
 	if saved_inventory is Dictionary:
 		resource_counts.clear()
@@ -483,6 +487,7 @@ func _save_game() -> void:
 	var save_data := ConfigFile.new()
 	# Dictionary-based saving automatically includes every resource added later.
 	save_data.set_value("inventory", "items", resource_counts.duplicate(true))
+	save_data.set_value("inventory", "backpack_owned", backpack_owned)
 	save_data.set_value("world", "destroyed_blocks", destroyed_block_positions.duplicate())
 	var saved_drops: Array[Dictionary] = []
 	for drop in get_tree().get_nodes_in_group("resource_drops"):
@@ -620,8 +625,48 @@ func _create_hotbar(root: Control) -> void:
 		var slot := Button.new()
 		slot.text = slot_names[index]
 		slot.custom_minimum_size = Vector2(64, 54)
-		slot.add_theme_font_size_override("font_sizefunc _create_inventory_ui(layer: CanvasLayer) -> void:
-	# Full-screen, touch-friendly inventory inspired by classic block-survival games.
+		slot.add_theme_font_size_override("font_size", 11)
+		var slot_accent := Color(1.0, 0.72, 0.20) if index == 0 else Color(0.18, 0.58, 0.76)
+		_style_game_button(slot, slot_accent)
+		slots.add_child(slot)
+
+func _inventory_capacity() -> int:
+	# The player starts with 9 personal slots. A real backpack expands this to 24.
+	return 24 if backpack_owned else 9
+
+func _set_backpack_owned(owned: bool) -> void:
+	if backpack_owned == owned:
+		return
+	backpack_owned = owned
+	_rebuild_inventory_slots()
+	_update_inventory_contents()
+	_save_game()
+
+func _rebuild_inventory_slots() -> void:
+	if inventory_slot_grid == null:
+		return
+	for slot in inventory_slots:
+		slot.queue_free()
+	inventory_slots.clear()
+	for index in range(_inventory_capacity()):
+		var slot := Button.new()
+		slot.name = "InventorySlot_%02d" % index
+		slot.text = ""
+		slot.custom_minimum_size = Vector2(0, 68)
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		slot.add_theme_font_size_override("font_size", 14)
+		slot.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
+		slot.add_theme_stylebox_override("normal", _make_panel_style(Color(0.19, 0.16, 0.12, 1.0), Color(0.48, 0.40, 0.30), 5, 2))
+		slot.add_theme_stylebox_override("hover", _make_panel_style(Color(0.27, 0.22, 0.16, 1.0), Color(0.96, 0.75, 0.39), 5, 2))
+		inventory_slot_grid.add_child(slot)
+		inventory_slots.append(slot)
+	if inventory_title_label:
+		inventory_title_label.text = "BACKPACK" if backpack_owned else "POCKET INVENTORY"
+	if inventory_subtitle_label:
+		inventory_subtitle_label.text = "EXPANDED STORAGE" if backpack_owned else "NO BACKPACK  •  BASIC STORAGE"
+
+func _create_inventory_ui(layer: CanvasLayer) -> void:
 	var bag_button := Button.new()
 	bag_button.name = "OpenBackpackButton"
 	bag_button.text = "BAG"
@@ -641,18 +686,11 @@ func _create_hotbar(root: Control) -> void:
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
 	inventory_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inventory_panel.offset_left = 0
-	inventory_panel.offset_top = 0
-	inventory_panel.offset_right = 0
-	inventory_panel.offset_bottom = 0
 	inventory_panel.visible = false
 	inventory_panel.z_index = 30
 	inventory_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	inventory_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	inventory_panel.add_theme_stylebox_override(
-		"panel",
-		_make_panel_style(Color(0.075, 0.065, 0.052, 0.985), Color(0.72, 0.56, 0.32), 0, 3)
-	)
+	inventory_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.075, 0.065, 0.052, 0.985), Color(0.72, 0.56, 0.32), 0, 3))
 	layer.add_child(inventory_panel)
 
 	var margin := MarginContainer.new()
@@ -670,12 +708,11 @@ func _create_hotbar(root: Control) -> void:
 	header.add_theme_constant_override("separation", 10)
 	inventory_box.add_child(header)
 
-	var inventory_title := Label.new()
-	inventory_title.text = "INVENTORY"
-	inventory_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inventory_title.add_theme_font_size_override("font_size", 25)
-	inventory_title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.65))
-	header.add_child(inventory_title)
+	inventory_title_label = Label.new()
+	inventory_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_title_label.add_theme_font_size_override("font_size", 25)
+	inventory_title_label.add_theme_color_override("font_color", Color(0.98, 0.86, 0.65))
+	header.add_child(inventory_title_label)
 
 	var close_button := Button.new()
 	close_button.text = "✕"
@@ -684,70 +721,36 @@ func _create_hotbar(root: Control) -> void:
 	close_button.pressed.connect(_toggle_inventory)
 	header.add_child(close_button)
 
-	var subtitle := Label.new()
-	subtitle.text = "BACKPACK  •  ITEMS YOU HAVE COLLECTED"
-	subtitle.add_theme_font_size_override("font_size", 12)
-	subtitle.add_theme_color_override("font_color", Color(0.76, 0.70, 0.59))
-	inventory_box.add_child(subtitle)
+	inventory_subtitle_label = Label.new()
+	inventory_subtitle_label.add_theme_font_size_override("font_size", 12)
+	inventory_subtitle_label.add_theme_color_override("font_color", Color(0.76, 0.70, 0.59))
+	inventory_box.add_child(inventory_subtitle_label)
 
-	var used_row := HBoxContainer.new()
-	inventory_box.add_child(used_row)
 	inventory_contents_label = Label.new()
-	inventory_contents_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inventory_contents_label.add_theme_font_size_override("font_size", 14)
 	inventory_contents_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.73))
-	used_row.add_child(inventory_contents_label)
+	inventory_box.add_child(inventory_contents_label)
 
 	var divider := HSeparator.new()
 	inventory_box.add_child(divider)
 
-	var slot_grid := GridContainer.new()
-	slot_grid.name = "InventorySlotGrid"
-	slot_grid.columns = 4
-	slot_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	slot_grid.add_theme_constant_override("h_separation", 8)
-	slot_grid.add_theme_constant_override("v_separation", 8)
-	inventory_box.add_child(slot_grid)
-
-	inventory_slots.clear()
-	for index in range(INVENTORY_SLOT_CAPACITY):
-		var slot := Button.new()
-		slot.name = "InventorySlot_%02d" % index
-		slot.text = ""
-		slot.custom_minimum_size = Vector2(0, 68)
-		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		slot.add_theme_font_size_override("font_size", 14)
-		slot.add_theme_color_override("font_color", Color(0.97, 0.94, 0.86))
-		slot.add_theme_color_override("font_hover_color", Color.WHITE)
-		slot.add_theme_stylebox_override(
-			"normal",
-			_make_panel_style(Color(0.19, 0.16, 0.12, 1.0), Color(0.48, 0.40, 0.30), 5, 2)
-		)
-		slot.add_theme_stylebox_override(
-			"hover",
-			_make_panel_style(Color(0.27, 0.22, 0.16, 1.0), Color(0.96, 0.75, 0.39), 5, 2)
-		)
-		slot.add_theme_stylebox_override(
-			"pressed",
-			_make_panel_style(Color(0.31, 0.25, 0.17, 1.0), Color(1.0, 0.82, 0.48), 5, 3)
-		)
-		slot_grid.add_child(slot)
-		inventory_slots.append(slot)
+	inventory_slot_grid = GridContainer.new()
+	inventory_slot_grid.name = "InventorySlotGrid"
+	inventory_slot_grid.columns = 3 if not backpack_owned else 4
+	inventory_slot_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_slot_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inventory_slot_grid.add_theme_constant_override("h_separation", 8)
+	inventory_slot_grid.add_theme_constant_override("v_separation", 8)
+	inventory_box.add_child(inventory_slot_grid)
 
 	var footer := Label.new()
-	footer.text = "Close the backpack to return to the world"
+	footer.text = "Close the inventory to return to the world"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.68, 0.64, 0.56))
 	inventory_box.add_child(footer)
 
-	_update_inventory_contents()
-
-_style(Color(0.24, 0.20, 0.15, 1.0), Color(0.92, 0.72, 0.38), 5, 2))
-		slot_grid.add_child(slot)
-		inventory_slots.append(slot)
+	_rebuild_inventory_slots()
 	_update_inventory_contents()
 
 func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, direction: String) -> void:
