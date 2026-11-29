@@ -6,10 +6,9 @@ public static class GameBootstrap
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void BuildPrototype()
     {
-        if (Object.FindObjectOfType<WorldMarker>() != null) return;
+        if (GameObject.Find("BlockWorld_Runtime") != null) return;
 
         var root = new GameObject("BlockWorld_Runtime");
-        root.AddComponent<WorldMarker>();
         CreateLighting();
         CreateWorld(root.transform);
         CreatePlayer(root.transform);
@@ -102,5 +101,4 @@ public static class GameBootstrap
         cube.GetComponent<Renderer>().sharedMaterial = material;
     }
 
-    private class WorldMarker : MonoBehaviour { }
 }
